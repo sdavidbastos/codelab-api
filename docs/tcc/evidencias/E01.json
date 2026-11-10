@@ -1,0 +1,133 @@
+{
+  "recorded_at_utc": "2026-11-08T00:24:43.704951+00:00",
+  "tests": [
+    {
+      "name": "hello",
+      "id": "51187080-8318-4aba-bab4-99bbec88cab8",
+      "initialState": "QUEUED",
+      "expectedStatus": 3,
+      "state": "COMPLETED",
+      "result": {
+        "time": "0.042",
+        "memory": 7860,
+        "status": {
+          "id": 3,
+          "description": "Accepted"
+        },
+        "stderr": null,
+        "stdout": "hello\n",
+        "compileOutput": null,
+        "outputTruncated": false
+      }
+    },
+    {
+      "name": "utf8-stdin",
+      "id": "2c625fd3-331b-486b-a1b2-231c51362673",
+      "initialState": "QUEUED",
+      "expectedStatus": 3,
+      "state": "COMPLETED",
+      "result": {
+        "time": "0.029",
+        "memory": 3724,
+        "status": {
+          "id": 3,
+          "description": "Accepted"
+        },
+        "stderr": null,
+        "stdout": "ação 👩🏽‍💻\n",
+        "compileOutput": null,
+        "outputTruncated": false
+      }
+    },
+    {
+      "name": "wrong-answer",
+      "id": "cabaab97-19ae-46d7-ac45-a0d52b9f0c58",
+      "initialState": "QUEUED",
+      "expectedStatus": 4,
+      "state": "COMPLETED",
+      "result": {
+        "time": "0.018",
+        "memory": 3472,
+        "status": {
+          "id": 4,
+          "description": "Wrong Answer"
+        },
+        "stderr": null,
+        "stdout": "1\n",
+        "compileOutput": null,
+        "outputTruncated": false
+      }
+    },
+    {
+      "name": "runtime-error",
+      "id": "c6c22c73-0dad-4e4f-b2f2-31fc2948eba1",
+      "initialState": "QUEUED",
+      "expectedStatus": 11,
+      "state": "COMPLETED",
+      "result": {
+        "time": "0.021",
+        "memory": 3476,
+        "status": {
+          "id": 11,
+          "description": "Runtime Error (NZEC)"
+        },
+        "stderr": "Traceback (most recent call last):\n  File \"script.py\", line 1, in <module>\n    print(1 / 0)\nZeroDivisionError: division by zero\n",
+        "stdout": null,
+        "compileOutput": null,
+        "outputTruncated": false
+      }
+    },
+    {
+      "name": "empty-output",
+      "id": "def3ec12-e9c7-4862-8815-c7bae0038b02",
+      "initialState": "QUEUED",
+      "expectedStatus": 3,
+      "state": "COMPLETED",
+      "result": {
+        "time": "0.023",
+        "memory": 3476,
+        "status": {
+          "id": 3,
+          "description": "Accepted"
+        },
+        "stderr": null,
+        "stdout": null,
+        "compileOutput": null,
+        "outputTruncated": false
+      }
+    },
+    {
+      "name": "cpu-limit",
+      "id": "390c04dc-3be3-4db7-8a20-537bf9d3eea9",
+      "initialState": "QUEUED",
+      "expectedStatus": 5,
+      "state": "COMPLETED",
+      "result": {
+        "time": "2.1",
+        "memory": 3476,
+        "status": {
+          "id": 5,
+          "description": "Time Limit Exceeded"
+        },
+        "stderr": null,
+        "stdout": null,
+        "compileOutput": null,
+        "outputTruncated": false
+      }
+    }
+  ],
+  "task": "E01",
+  "repository": "codelab-api",
+  "scope": "local unauthenticated practice, single public test, Python 3",
+  "checks": {
+    "fast_tests": 105,
+    "postgres_integration_tests_with_simulated_executor": 27,
+    "real_executions_via_nestjs": 6,
+    "container_restart_cached_result": "passed",
+    "remote_ci_executed": false
+  },
+  "migration": "20261107000300_practice_executions",
+  "migration_sha256": "9ef525202be6c09ec51a1652ae999ad30f013e6f8b316b6b57105a6d70594bbb",
+  "api_image_id": "sha256:acd7540baa8efe524109fd6c39446e72811e95a50825e2fa4b9780f81f933aeb",
+  "next_task": "B05"
+}

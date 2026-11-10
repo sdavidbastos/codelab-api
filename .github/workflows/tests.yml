@@ -1,0 +1,23 @@
+name: Backend tests
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  api:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run db:generate
+      - run: npm run check
+      - run: bash -n scripts/api scripts/test-api-db infra/postgres/init-app.sh
+      - name: Prisma integration with disposable PostgreSQL
+        run: ./scripts/api test-db

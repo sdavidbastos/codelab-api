@@ -1,0 +1,43 @@
+{
+  "recorded_at_utc": "2026-11-07T23:42:43.681247+00:00",
+  "task": "B02",
+  "repository": "codelab-api",
+  "remote": null,
+  "initial_commit": false,
+  "versions": {
+    "nestjs": "12.4.0",
+    "node_docker": "24.22.2",
+    "typescript": "5.9.3",
+    "prisma": "7.10.1",
+    "pg": "8.23.1",
+    "postgresql": "16.15"
+  },
+  "migration": "20261107000100_database_baseline",
+  "migration_sha256": "a231b8a68f2de6076b68a28e00b6928a8b7cbbfe1bfa1f9f62d0d68343bc15c6",
+  "checks": {
+    "fast_tests": {
+      "passed": 32,
+      "docker_network": "none"
+    },
+    "postgres_integration_tests": {
+      "passed": 6,
+      "target": "disposable tmpfs database"
+    },
+    "typecheck": "passed",
+    "build": "passed",
+    "prisma_schema": "passed",
+    "database_outage": {
+      "ready_status": 503,
+      "liveness_status": 200,
+      "recovered_ready_status": 200,
+      "migration_ids_checksums_preserved": true
+    },
+    "judge0_regressions": {
+      "ruby_tests": 17,
+      "assertions": 68,
+      "browser_mock_tests": 15
+    },
+    "remote_ci_executed": false
+  },
+  "api_image_id": "sha256:21a3fb9ecc38ff6901fcd7521ae5b36746c513419a3b9684c8c935ebfd483654"
+}

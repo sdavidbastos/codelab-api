@@ -1,0 +1,22 @@
+{
+  "task": "B04",
+  "recorded_at_utc": "2026-11-08T00:02:57.845358+00:00",
+  "repository": "codelab-api",
+  "migration": "20261107000200_users",
+  "migration_sha256": "adc1e1bba0095e3e85c04b59e9bd3737bb49b68437afdbdf1683acd11fdbcd18",
+  "checks": {
+    "typecheck": "passed",
+    "build": "passed",
+    "fast_tests": 58,
+    "integration_tests": 14,
+    "integration_scope": "disposable PostgreSQL, actual HTTP/Prisma/CLI",
+    "interactive_password_echo": "not observed in pseudoterminal",
+    "development_accounts_created": 0,
+    "deployed_readiness_status": 200,
+    "deployed_role_injection_status": 400,
+    "remote_ci_executed": false
+  },
+  "api_image_id": "sha256:b0599de1d56882eff7802ba130eca1bed08c1f286f1608b41cdb63f4ecbc5f62",
+  "next_task": "B05",
+  "queues": "deferred by user"
+}

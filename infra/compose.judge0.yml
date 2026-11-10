@@ -1,0 +1,12 @@
+# Optional HTTP connection to the existing executor; never share its DB/Redis.
+services:
+  api:
+    environment:
+      JUDGE0_URL: "${CODELAB_JUDGE0_URL:-http://tcc-judge0-server-1:2358}"
+    networks:
+      - default
+      - judge0
+networks:
+  judge0:
+    external: true
+    name: "${CODELAB_JUDGE0_NETWORK:-tcc-judge0_default}"

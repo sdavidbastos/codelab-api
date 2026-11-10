@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+codelab_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$codelab_root"
+api_env="$codelab_root/.local/nest-api.env"
+initialize_config() {
+    if [[ -f "$api_env" ]]; then return; fi
+    if docker volume inspect tcc-nest-api_nest-postgres >/dev/null 2>&1; then
+        printf 'Existing database volume found. Restore .local/nest-api.env instead of generating new credentials.\n' >&2
+        exit 1
+    fi
+    command -v openssl >/dev/null || { printf 'Install openssl to generate local credentials.\n' >&2; exit 1; }
+    mkdir -p "$codelab_root/.local"
+    (umask 077; set -o noclobber
+      {
+        printf 'CODELAB_DB_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+        printf 'CODELAB_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+      } > "$api_env")
+    printf 'Created private local configuration: .local/nest-api.env\n'
+}
+compose_api() {
+    local compose_files=(-f infra/compose.api.yml)
+    if docker network inspect "${CODELAB_JUDGE0_NETWORK:-tcc-judge0_default}" >/dev/null 2>&1; then
+        compose_files+=(-f infra/compose.judge0.yml)
+    fi
+    docker compose --project-name tcc-nest-api --env-file "$api_env" "${compose_files[@]}" "$@"
+}
+case "${1:-help}" in
+    help|--help|-h)
+        cat <<'HELP'
+Usage: ./scripts/api <init|up|test|test-db|create-teacher|migrate|db-status|logs|ps|stop>
+  init  Generate private local credentials once; preserve them with the database
+  up    Build, migrate and start the API/database at http://localhost:3001/api/health
+  test  Typecheck, build and run fast API tests without external network
+  test-db  Run Prisma integration tests in a disposable PostgreSQL stack
+  create-teacher  Create a teacher locally (hidden password prompt; JSON stdin for automation)
+  migrate  Apply committed migrations without reset or schema push
+  db-status  Show migration status
+  logs  Show recent API logs
+  ps    Show API status
+  stop  Stop this API/database; preserve volumes and existing Judge0/Rails services
+HELP
+        ;;
+    init) initialize_config ;;
+    up) initialize_config; compose_api up -d --build --wait ;;
+    test)
+        docker build --target test -t tcc-nest-api:test -f Dockerfile .
+        docker run --rm --network none tcc-nest-api:test
+        ;;
+    test-db) ./scripts/test-api-db ;;
+    create-teacher)
+        if [[ -t 0 && -t 1 ]]; then
+            compose_api exec api node dist/cli/create-teacher.js
+        else
+            compose_api exec -T api node dist/cli/create-teacher.js
+        fi
+        ;;
+    migrate) compose_api run --rm migrate ;;
+    db-status) compose_api run --rm migrate npm run db:status ;;
+    logs) compose_api logs --tail=100 api ;;
+    ps) compose_api ps ;;
+    stop) compose_api stop ;;
+    *) printf 'Unknown command. Use ./scripts/api help\n' >&2; exit 2 ;;
+esac

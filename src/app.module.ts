@@ -1,0 +1,18 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { validateEnvironment } from './config/environment.js';
+import { HealthModule } from './modules/health/health.module.js';
+import { UsersModule } from './modules/users/users.module.js';
+import { ExecutionsModule } from './modules/executions/executions.module.js';
+import { QuestionsModule } from './modules/questions/questions.module.js';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, skipProcessEnv: true, cache: true, validate: validateEnvironment }),
+    HealthModule,
+    UsersModule,
+    ExecutionsModule,
+    QuestionsModule,
+  ],
+})
+export class AppModule {}

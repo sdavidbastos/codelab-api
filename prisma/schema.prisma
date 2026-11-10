@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client"
+  output = "../src/generated/prisma"
+  moduleFormat = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  STUDENT
+  TEACHER
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  name         String   @db.VarChar(120)
+  email        String   @unique @db.VarChar(254)
+  passwordHash String   @db.Text
+  role         UserRole @default(STUDENT)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+}
+
+enum ExecutionState {
+  DISPATCHING
+  QUEUED
+  RUNNING
+  COMPLETED
+  DISPATCH_UNCERTAIN
+  REJECTED
+  ERROR
+}
+
+// Local practice only; educational attempts/hidden cases come in later tasks.
+model CodeExecution {
+  id             String         @id @default(uuid()) @db.Uuid
+  state          ExecutionState @default(DISPATCHING)
+  sourceCode     String         @db.Text
+  stdin          String         @default("") @db.Text
+  expectedOutput String?        @db.Text
+  languageId     Int
+  judgeToken     String?        @unique @db.Uuid
+  result         Json?
+  errorCode      String?        @db.VarChar(40)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+}
+
+enum QuestionStatus {
+  DRAFT
+  PUBLISHED
+}
+
+// Local authoring MVP. All cases are public until authentication is implemented.
+model Question {
+  id                String             @id @default(uuid()) @db.Uuid
+  title             String             @db.VarChar(160)
+  statement         String             @db.Text
+  learningObjective String             @default("") @db.Text
+  inputDescription  String             @default("") @db.Text
+  outputDescription String             @default("") @db.Text
+  constraints       String             @default("") @db.Text
+  starterCode       String             @default("") @db.Text
+  language          String             @default("python3") @db.VarChar(20)
+  status            QuestionStatus     @default(DRAFT)
+  publishedAt       DateTime?          @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @db.Timestamptz(3)
+  testCases         QuestionTestCase[]
+
+  @@index([status, createdAt])
+}
+
+model QuestionTestCase {
+  id             String   @id @default(uuid()) @db.Uuid
+  questionId     String   @db.Uuid
+  question       Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  position       Int
+  stdin          String   @db.Text
+  expectedOutput String   @db.Text
+  explanation    String   @default("") @db.Text
+
+  @@unique([questionId, position])
+}

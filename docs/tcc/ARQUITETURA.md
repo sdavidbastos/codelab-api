@@ -1,0 +1,79 @@
+# Arquitetura vigente — repositórios separados
+
+Decisão do usuário em 7 de novembro de 2026: manter **um repositório para Judge0 e outro para NestJS**. Essa decisão substitui a proposta anterior de monorepo. O novo repositório foi criado somente localmente, conforme confirmado pelo usuário.
+
+```text
+TCC/
+  judge0/         # Git existente do fork; executor Ruby e seus testes
+  codelab-api/    # Git próprio; backend NestJS, Prisma, Docker, CI e documentação
+  codelab-web/    # Git próprio; interface React, editor e proxy /api
+  codelab/        # cópia Rails anterior preservada durante a transição
+```
+
+Atualização F01: o usuário solicitou a interface e ela foi criada no terceiro repositório local independente `../codelab-web`, com React/TypeScript, Vite e CodeMirror. A tela de prática consome somente o NestJS via proxy `/api`; não implementa login/turmas. Contratos públicos serão derivados/verificados contra OpenAPI e distribuídos como artefatos versionados. Nenhum repositório importa fontes ou modelos Prisma por caminho relativo do outro.
+
+## Backend
+
+Monólito modular NestJS/TypeScript organizado por funcionalidade, com API HTTP e PostgreSQL próprios. O usuário adiou Redis/BullMQ, worker e outbox para depois do MVP; B03 não bloqueia as funcionalidades educacionais. Controllers cuidam de transporte e delegam aos serviços/casos de uso. DI conecta as fronteiras; repositories, estratégias e portas são introduzidos quando protegem regras/transações ou integrações reais.
+
+```text
+src/
+  config/             # ambiente validado sem exposição de valores
+  database/           # provider Prisma e ciclo de vida do pool
+  modules/health/     # liveness e readiness de banco
+  modules/users/      # cadastro de aluno e credenciais
+  modules/executions/ # prática local: envio e consulta
+  integrations/judge0/# port e adapter HTTP do executor
+  cli/                # criação administrativa de professor
+  generated/prisma/   # gerado/ignorado; compilado no build
+  app.module.ts
+  setup-http.ts
+  main.ts
+prisma/               # schema e migrações revisadas
+infra/                # Compose próprio e stack de teste descartável
+```
+
+PostgreSQL educacional é fonte de verdade. Prisma usa `adapter-pg`, conexão validada, pool limitado e shutdown. O papel da API é proprietário somente do banco próprio, sem superuser/criação de bancos/papéis. O usuário administrativo do PostgreSQL é exclusivo de inicialização/operação e não é passado à API.
+
+`/api/health` é liveness; `/api/health/ready` consulta o banco e retorna 503 sanitizado na falha. API continua respondendo durante indisponibilidade do banco. O Compose aguarda banco saudável e migração bem-sucedida antes da API. E01 já integra envio/consulta unitários ao Judge0 por HTTP; B10–B13 completarão o fluxo educacional.
+
+## Avaliação e identidade
+
+O navegador fala com o NestJS; somente o Judge0 executa soluções, por HTTP e com isolamento/limites do motor. A API não consulta bancos/Redis do executor. Identidade/papel derivam do servidor; sessão prevista em cookie HttpOnly com expiração/revogação e CSRF. Autorização por recurso/turma é obrigatória além do papel.
+
+B04 implementada: `User` com UUID, nome, e-mail único/normalizado, hash de senha,
+papel `STUDENT`/`TEACHER` e timestamps. `POST /api/users` cria somente alunos;
+professor é criado pela CLI administrativa, sem promoção automática de conta
+existente. DTO compartilhado pelo HTTP e CLI, controller pequeno, serviço com
+seleção explícita dos campos públicos e provider de hash. Não há sessão/login
+ou listagem pública nesta etapa. [Relatório B04](B04_USUARIOS_CREDENCIAIS.md).
+
+E01, antecipada pelo usuário antes da autenticação: `POST /api/executions`
+recebe código Python 3, stdin e esperado opcional; `GET /api/executions/:id`
+consulta e persiste o resultado. `CodeExecution` guarda código/entrada, linguagem
+descoberta, token privado, estado e resultado selecionado. Nenhuma rota retorna
+token ou código armazenado. É prática local sem aluno/atividade, sem bateria
+oculta e sem percentual/nota. O cadastro e as novas rotas seguem publicados
+somente em localhost; sessões/autorização serão a próxima etapa.
+
+O adapter implementa `Judge0Port` e controla URL, autenticação do executor,
+linguagem, Base64/UTF-8, campos consultados e limites. O serviço persiste antes
+do POST, não reenvia envios incertos e usa transições condicionais para que um
+GET atrasado não sobrescreva resultado concluído. Resultado final é servido do
+PostgreSQL. O [relatório E01](E01_EXECUCAO_HTTP.md) distingue mocks e execução real.
+
+Versões publicadas e tentativas são imutáveis. Casos ocultos, seus gabaritos/saídas/erros e tokens do Judge0 ficam restritos ao servidor e ao docente autorizado. Projeções públicas são explícitas; código que imprime a entrada também não pode revelar casos ocultos.
+
+No fluxo mínimo planejado, o NestJS registra tentativa/casos no PostgreSQL, envia diretamente ao Judge0 e salva os tokens privados. A interface consulta o NestJS, que busca e persiste os resultados por HTTP. Fechar a página não cancela execuções já aceitas pelo Judge0; a atualização educacional aguarda nova consulta. Não iniciar tarefas soltas em memória após responder como substituto de um worker.
+
+SQL e HTTP não são uma transação atômica. Se a API cair durante o envio, pode haver aceitação incerta: guardar esse estado, preservar tokens conhecidos e exigir ação explícita para novo envio, sem retry cego. O MVP não promete recuperação automática de despacho nem consolidação sem consultas. Falhas operacionais/estados desconhecidos impedem percentual final; nunca remover casos do denominador. O domínio detalhado está na [referência da skill](../../.agents/skills/tcc-plataforma-typescript/references/dominio-e-avaliacao.md).
+
+Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdout, testes de peso igual e feedback formativo sem nota oficial. IA, ranking, plágio e coleta com pessoas não fazem parte do MVP autorizado.
+
+## Transição e evidência
+
+A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
+
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04 concluídas, B03 adiada, próxima B05 (sessões). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+
+Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).

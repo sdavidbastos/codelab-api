@@ -1,0 +1,63 @@
+name: tcc-nest-api
+services:
+  api:
+    image: tcc-nest-api:local
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: runtime
+    environment:
+      NODE_ENV: development
+      API_HOST: 0.0.0.0
+      API_PORT: "3000"
+      DATABASE_URL: "postgresql://codelab_api:${CODELAB_DB_PASSWORD:?Run ./scripts/api init}@codelab-db:5432/codelab_nest"
+      JUDGE0_URL: "${CODELAB_JUDGE0_URL:-}"
+      JUDGE0_AUTH_TOKEN: "${CODELAB_JUDGE0_AUTH_TOKEN:-}"
+      JUDGE0_AUTH_HEADER: "${CODELAB_JUDGE0_AUTH_HEADER:-X-Auth-Token}"
+    ports:
+      - "127.0.0.1:${CODELAB_API_HTTP_PORT:-3001}:3000"
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/ready').then(r => { if (!r.ok) process.exit(1); }).catch(() => process.exit(1))"]
+      interval: 3s
+      timeout: 3s
+      start_period: 15s
+      retries: 20
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  migrate:
+    image: tcc-nest-api:migrate
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: migrate
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: "postgresql://codelab_api:${CODELAB_DB_PASSWORD:?Run ./scripts/api init}@db:5432/codelab_nest"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+  db:
+    image: postgres:16-bookworm@sha256:5264710be20f409750ac6dc4e5706dcef929c87e241605463f0f9aefa932a8d9
+    environment:
+      POSTGRES_PASSWORD: "${CODELAB_DB_ADMIN_PASSWORD:?Run ./scripts/api init}"
+      CODELAB_DB_USER: codelab_api
+      CODELAB_DB_NAME: codelab_nest
+      CODELAB_DB_PASSWORD: "${CODELAB_DB_PASSWORD:?Run ./scripts/api init}"
+    volumes:
+      - nest-postgres:/var/lib/postgresql/data
+      - ./postgres/init-app.sh:/docker-entrypoint-initdb.d/10-app.sh:ro
+    networks:
+      default:
+        aliases: [codelab-db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+volumes:
+  nest-postgres:

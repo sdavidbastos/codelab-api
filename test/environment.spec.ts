@@ -1,0 +1,67 @@
+import { EnvironmentValidationError, validateEnvironment } from '../src/config/environment.js';
+
+const DATABASE_URL = 'postgresql://codelab_api:synthetic@db:5432/codelab_nest';
+const TEST_DATABASE_URL = 'postgresql://codelab_test:synthetic@db-test:5432/codelab_nest_test';
+
+describe('API environment', () => {
+  it('defaults HTTP settings but requires a supplied database connection', () => {
+    expect(validateEnvironment({ DATABASE_URL })).toEqual({ NODE_ENV: 'development', API_HOST: '0.0.0.0', API_PORT: 3000, DATABASE_URL });
+  });
+  it('parses the port and accepts a test environment and loopback host', () => {
+    expect(validateEnvironment({ NODE_ENV: 'test', TEST_DATABASE_URL, API_HOST: '127.0.0.1', API_PORT: '3001' }))
+      .toEqual({ NODE_ENV: 'test', API_HOST: '127.0.0.1', API_PORT: 3001, DATABASE_URL: TEST_DATABASE_URL });
+  });
+  it.each(['0', '65536', '-1', '3.5', '3000suffix', '3e3', '', 'secret-value'])('rejects invalid port %s', API_PORT => {
+    expect(() => validateEnvironment({ API_PORT })).toThrow(EnvironmentValidationError);
+    expect(() => validateEnvironment({ API_PORT })).toThrow('API_PORT');
+  });
+  it('rejects unrecognized environments', () => {
+    expect(() => validateEnvironment({ NODE_ENV: 'staging' })).toThrow('NODE_ENV');
+  });
+  it('rejects invalid listen hosts', () => {
+    expect(() => validateEnvironment({ API_HOST: 'https://example.com/private' })).toThrow('API_HOST');
+  });
+  it.each([undefined, '', 'private-invalid-url', 'https://user:secret@db/app', 'postgresql://db/app',
+    'postgresql://user:secret@db/'])('rejects missing or invalid database URL %s', DATABASE_URL => {
+    expect(() => validateEnvironment({ DATABASE_URL })).toThrow('DATABASE_URL');
+  });
+  it('does not inherit development database credentials during tests', () => {
+    expect(() => validateEnvironment({ NODE_ENV: 'test', DATABASE_URL })).toThrow('TEST_DATABASE_URL');
+    expect(validateEnvironment({ NODE_ENV: 'test', DATABASE_URL, TEST_DATABASE_URL }).DATABASE_URL).toBe(TEST_DATABASE_URL);
+  });
+  it.each([
+    'postgresql://codelab_test:synthetic@db:5432/codelab_nest_test',
+    'postgresql://codelab_test:synthetic@db-test:5432/codelab_nest',
+    'postgresql://postgres:synthetic@db-test:5432/codelab_nest_test',
+    TEST_DATABASE_URL + '?options=-csearch_path%3Dother',
+  ])('rejects a test connection outside its dedicated target', TEST_DATABASE_URL => {
+    expect(() => validateEnvironment({ NODE_ENV: 'test', TEST_DATABASE_URL })).toThrow('TEST_DATABASE_URL');
+  });
+  it('does not expose invalid database credentials', () => {
+    expect(() => validateEnvironment({ DATABASE_URL: 'https://private-user:private-password@db/app' }))
+      .toThrow('Configuração inválida: DATABASE_URL.');
+  });
+  it('does not repeat raw values or unrelated credentials in validation errors', () => {
+    try {
+      validateEnvironment({ API_PORT: 'private-value', SESSION_SECRET: 'another-private-value' });
+      throw new Error('Expected an environment validation failure');
+    } catch (error: unknown) {
+      expect(error).toBeInstanceOf(EnvironmentValidationError);
+      expect(String(error)).not.toContain('private-value');
+      expect(String(error)).not.toContain('another-private-value');
+    }
+  });
+  it('validates the optional executor URL, keeping credentials server-side', () => {
+    expect(validateEnvironment({ DATABASE_URL, JUDGE0_URL: 'http://executor:2358', JUDGE0_AUTH_TOKEN: 'synthetic' }))
+      .toMatchObject({ JUDGE0_URL: 'http://executor:2358', JUDGE0_AUTH_TOKEN: 'synthetic', JUDGE0_AUTH_HEADER: 'X-Auth-Token' });
+  });
+  it.each(['file:///tmp/secret', 'http://user:secret@executor:2358', 'http://executor:2358?token=secret', 'http://executor:2358/path'])
+  ('rejects invalid executor configuration', JUDGE0_URL => {
+    expect(() => validateEnvironment({ DATABASE_URL, JUDGE0_URL })).toThrow('Configuração inválida: JUDGE0_URL.');
+  });
+  it('does not inherit production executor URL or authentication during tests', () => {
+    const result = validateEnvironment({ NODE_ENV: 'test', TEST_DATABASE_URL, JUDGE0_URL: 'http://production:2358', JUDGE0_AUTH_TOKEN: 'private' });
+    expect(result).not.toHaveProperty('JUDGE0_URL'); expect(result).not.toHaveProperty('JUDGE0_AUTH_TOKEN');
+    expect(() => validateEnvironment({ NODE_ENV: 'test', TEST_DATABASE_URL, TEST_JUDGE0_URL: 'http://production:2358' })).toThrow('TEST_JUDGE0_URL');
+  });
+});

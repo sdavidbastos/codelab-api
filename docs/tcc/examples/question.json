@@ -1,0 +1,15 @@
+{
+  "title": "Soma de dois números",
+  "statement": "Leia dois números inteiros separados por espaço e imprima a soma. A saída deve conter apenas o resultado, sem mensagens adicionais.",
+  "learningObjective": "Praticar leitura de dados, conversão para inteiro e operações aritméticas.",
+  "inputDescription": "Uma linha com dois números inteiros separados por espaço.",
+  "outputDescription": "Um número inteiro com a soma, seguido de quebra de linha.",
+  "constraints": "Cada número está entre -100 e 100.",
+  "starterCode": "a, b = map(int, input().split())\n\n# Escreva sua solução aqui.\n",
+  "language": "python3",
+  "testCases": [
+    { "stdin": "2 3\n", "expectedOutput": "5\n", "explanation": "Dois valores positivos." },
+    { "stdin": "-4 7\n", "expectedOutput": "3\n", "explanation": "A entrada também admite números negativos." },
+    { "stdin": "0 0\n", "expectedOutput": "0\n", "explanation": "O zero é uma entrada válida." }
+  ]
+}

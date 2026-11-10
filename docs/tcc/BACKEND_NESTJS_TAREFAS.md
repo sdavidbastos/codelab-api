@@ -1,0 +1,67 @@
+# Backend NestJS — tarefas e critérios de aceite
+
+Data: 7 de novembro de 2026. Orientação do usuário: começar pelo backend e executar **uma tarefa por vez**. A arquitetura permanece Judge0 + NestJS/TypeScript + React/TypeScript em repositórios separados.
+
+O React fica para sua etapa própria. O backend está em `codelab-api`, com Git/lockfile/Docker/CI próprios; o executor permanece em `judge0`. A separação foi solicitada após a B01. Isso não declara concluída toda a transição de produto. Os serviços Rails existentes permanecem recuperáveis durante a substituição.
+
+**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04 concluída; ordem restante: **B05 → … → B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
+
+**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01 entregue; a próxima tarefa volta a ser B05.
+
+## Ordem de execução
+
+| ID | Tarefa | Critério de conclusão | Relação com o plano geral |
+| --- | --- | --- | --- |
+| B01 | Base executável NestJS | Repositório válido, configuração validada, `/api/health`, encerramento do processo, build/typecheck/testes e execução Docker documentados | Primeira fatia da R02/T06 |
+| B02 | PostgreSQL e Prisma | Banco/usuário próprios, primeira migração, isolamento dos testes e readiness real do banco; sem acessar tabelas Judge0 | R02/T03/T04 |
+| B03 | Redis/BullMQ e worker — **adiada** | Evolução posterior, a retomar quando houver necessidade; não é dependência do MVP | Fora do caminho atual |
+| B04 | Usuários e credenciais | Modelo de usuário, hash de senha, unicidade e procedimento administrativo de professor; cadastro não concede privilégios | T07 |
+| E01 | Execução de prática antes da autenticação — **concluída** | POST/GET no NestJS, Python 3, persistência, tokens privados, limites e execução real; sem turmas/casos ocultos | Primeira fatia de B10–B12 |
+| B05 | Sessões e autorização | Login/logout/expiração, cookie HttpOnly, CSRF, limitação de login e guards/políticas por recurso testados | T07 |
+| B06 | Turmas e matrículas | Responsável docente, matrícula única, listas/detalhes/alterações restritos ao vínculo e testes de acesso cruzado | T08 |
+| B07 | Exercícios e versões | Rascunho/publicação imutável, enunciado, linguagem, limites e código inicial, com autorização docente | T09 |
+| B08 | Casos públicos/ocultos | Bateria válida e versionada, política textual definida, projeções por perfil sem vazamento de entradas/gabaritos/saídas ocultas | T10 |
+| B09 | Atividades | Vincular turma/versão, abrir/encerrar e validar matrícula/disponibilidade | T11 |
+| B10 | Adapter HTTP Judge0 | Descoberta de linguagem, Base64/UTF-8, envio direto sem esperar execução, batch parcial, consulta e timeouts; mocks e execução real distintos | T12 |
+| B11 | Tentativas e rodadas | Código/versões imutáveis, resultados únicos por rodada/caso, tokens privados e histórico rastreável | T13 |
+| B12 | Envio e consulta diretos | Persistir tentativa/casos antes do HTTP, guardar tokens no servidor, consultar resultados quando solicitado, limitar polling e impedir reenvio cego/duplicação; sem outbox ou worker próprios | T14 simplificada |
+| B13 | Consolidação e APIs de consulta | Percentual conforme T05, histórico próprio, consultas docentes paginadas/autorizadas e nenhuma penalização por falha operacional | T15/T16/T17 |
+| B14 | Contrato público e integração de backend | OpenAPI/contratos consumíveis pelo React, fluxo completo via HTTP com contas sintéticas, acesso cruzado/ocultos/retomada testados | Base para T19/T20/T21 |
+| B15 | Consolidação de CI e operação | CI dos contratos implementados, documentação, configuração e recuperação reproduzíveis; retirar Rails do fluxo somente após validar substituição | R04/T04/T22, escopo backend |
+
+B14 não exige o frontend pronto nem conclui sozinha a validação de experiência T21. A CI começa com os testes disponíveis e cresce a cada tarefa; B15 revisa o conjunto. Sessão e política de dados seguem a arquitetura vigente, sem JWT em localStorage por padrão.
+
+## Situação
+
+- [x] **B01 — concluída.** NestJS executável em Docker, configuração validada, `/api/health`, encerramento/reinício e build/typecheck verificados. **18 testes Jest/Supertest passaram**, também em container sem rede externa. [Entrega e evidências](B01_BASE_NESTJS.md). O endpoint indica somente que a API está respondendo.
+- [x] **B02 — concluída no repositório independente.** PostgreSQL próprio, papel sem superuser, Prisma e migração inicial, readiness real e testes descartáveis. **32 testes rápidos + 6 de integração aprovados**. [Entrega e evidências](B02_POSTGRESQL_PRISMA.md).
+- **B03 — adiada por decisão do usuário.** Foram removidas as dependências BullMQ/ioredis iniciadas antes dessa decisão; não houve implementação de fila, serviço Redis ou worker no backend.
+- [x] **B04 — concluída.** Cadastro de aluno, e-mail único/normalizado, hash scrypt e criação administrativa de professor. **58 testes rápidos + 14 de integração aprovados**; migração aplicada à API local. [Entrega e verificação manual](B04_USUARIOS_CREDENCIAIS.md).
+- [x] **E01 — concluída.** `POST /api/executions` e `GET /api/executions/:id`, execução de prática sem autenticação conforme solicitado. **105 testes rápidos, 27 de integração com executor simulado e 6 execuções reais via NestJS/Judge0 aprovados**. [Entrega e exemplos](E01_EXECUCAO_HTTP.md).
+- [ ] **B05–B15 — pendentes.** Serão detalhadas/implementadas na ordem acima, com revisão da entrega anterior.
+
+B10 está parcialmente implementada pela E01 (envio/consulta unitários); lote parcial ainda não foi implementado. B11/B12 educacionais continuam pendentes: `CodeExecution` é prática local, sem matrícula, versão de exercício ou rodada de bateria.
+
+**Próxima tarefa: B05 — sessões e autorização.** Adicionar login/logout/expiração, cookie HttpOnly, sessões revogáveis persistidas em PostgreSQL, CSRF e limitação de login. Identidade/papel vêm da sessão no servidor; testar acesso sem sessão e concessão indevida de privilégios. Não usar JWT em localStorage nem exigir Redis. As políticas por turma/recurso serão ampliadas nas funcionalidades seguintes.
+
+## Fluxo mínimo de avaliação planejado
+
+1. React envia o código ao NestJS. O servidor autentica, verifica vínculo/atividade e registra tentativa e casos no PostgreSQL.
+2. NestJS envia os casos diretamente ao Judge0 por HTTP, com prazos limitados, e guarda os tokens internamente. Não espera toda a execução para responder.
+3. React consulta o NestJS periodicamente; o NestJS consulta os resultados conhecidos no Judge0, persiste e devolve a projeção autorizada.
+4. Fechar a página interrompe o polling, mas o Judge0 continua as execuções já aceitas. A atualização no banco educacional ocorre na próxima consulta; não há processamento automático em background no NestJS.
+5. Se a API cair durante o envio e a aceitação ficar incerta, registrar essa condição e permitir ação explícita do usuário; não repetir POST automaticamente. Tokens já salvos permitem consultas após reinício. Falha operacional não vira resposta errada.
+
+Esse fluxo é planejamento para B10–B13, não uma funcionalidade já implementada. Filas, outbox e recuperação automática de envios ficam para evolução posterior.
+
+## Base da B01
+
+- Código NestJS em `src/`, pacote `codelab-api`, com Git e lockfile próprios. A B01 original usava workspace; os testes foram executados novamente após a extração.
+- NestJS modular por funcionalidade, controller HTTP pequeno e configuração centralizada validada.
+- TypeScript estrito e testes Jest/Supertest. O uso de banco descartável começa na B02.
+- API em porta local 3001 durante a convivência com o Rails. Compose isolado da API, sem parar serviços ou remover volumes existentes.
+- Sem executar código de alunos no Node; a integração de avaliação continua pertencendo ao Judge0, mediada pelo Nest nas tarefas correspondentes.
+
+## Interface antecipada — F01
+
+O usuário priorizou o MVP e solicitou a interface React depois da E01. F01 foi entregue no repositório independente `../codelab-web`, consumindo somente `/api` do NestJS: editor Python, entrada/esperado, resultado, rascunhos e retomada. Há 21 testes de UI com API simulada e um fluxo de navegador com duas execuções reais. Login e turmas continuam pendentes; a entrega não conclui B05–B15. [Relatório local da interface](../../../codelab-web/docs/F01_INTERFACE_REACT.md).

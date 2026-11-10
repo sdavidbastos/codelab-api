@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+codelab_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$codelab_root"
+command -v openssl >/dev/null || { printf 'Install openssl to generate disposable credentials.\n' >&2; exit 1; }
+umask 077
+test_config="$(mktemp /tmp/tcc-nest-db-test.XXXXXX)"
+test_project="tcc-nest-db-test-$$"
+{
+    printf 'TEST_DB_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+    printf 'TEST_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+} > "$test_config"
+compose_test() { docker compose --project-name "$test_project" --env-file "$test_config" -f infra/compose.api-test.yml "$@"; }
+cleanup() {
+    local result=$?
+    trap - EXIT
+    if compose_test down --remove-orphans; then
+        rm -f -- "$test_config"
+    else
+        printf 'Cleanup failed. Private config retained at %s; project %s\n' "$test_config" "$test_project" >&2
+        result=1
+    fi
+    exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+docker build --target test -t tcc-nest-api:test -f Dockerfile .
+compose_test up -d --wait db-test
+compose_test run --rm integration

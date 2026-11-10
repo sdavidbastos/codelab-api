@@ -1,0 +1,13 @@
+# TCC — backend educacional NestJS
+
+- Este é um repositório Git próprio, `codelab-api`. O executor fica em `../judge0`, com histórico, dependências e dados independentes. Não recriar monorepo, Git aninhado ou imports de fontes entre checkouts.
+- Ler `docs/tcc/ARQUITETURA.md`, `docs/tcc/BACKEND_NESTJS_TAREFAS.md` e as skills locais `tcc-backend-nestjs` e `tcc-plataforma-typescript`, incluindo as referências pertinentes.
+- NestJS/TypeScript é o backend educacional. Código em `src/`, Prisma em `prisma/`, Docker/CI/lockfile próprios. React de prática foi entregue na F01, em `../codelab-web`. O usuário priorizou a interface antes de retomar autenticação.
+- Trabalhar uma tarefa por vez: B01/B02/B04 entregues e verificadas. B03 (Redis/BullMQ/worker) adiada pelo usuário; próxima: B05, login/sessões/autorização. Não reintroduzir filas como pré-requisito.
+- Por solicitação posterior do usuário, E01 antecipou `POST /api/executions` e `GET /api/executions/:id` antes da autenticação. São rotas de prática local Python 3, sem aluno/atividade/casos ocultos. E01 foi entregue; retomar B05 a seguir. Não declarar B10–B13 educacionais completas por essa fatia.
+- Monólito modular por funcionalidade; controllers pequenos, DI, validação runtime e camadas/portas quando houver regra ou fronteira que as justifique.
+- PostgreSQL educacional é próprio. O MVP usa envio e consulta HTTP diretos ao Judge0, sem Redis/BullMQ/worker próprios. As filas internas do executor permanecem. Nunca executar soluções de alunos no Node nem consultar as tabelas do motor.
+- Configuração privada em `.local/` e variáveis de ambiente; não imprimir credenciais, código de alunos, casos ocultos, gabaritos ou tokens internos.
+- Em testes, usar exclusivamente `TEST_DATABASE_URL` no host/usuário/banco descartáveis previstos. Nunca herdar `DATABASE_URL` nem fazer reset no banco de desenvolvimento.
+- Preservar identidade/autorização no servidor, versões/tentativas imutáveis, idempotência e falhas operacionais sem percentual final artificial. Regras pedagógicas da T05 permanecem vigentes.
+- Manter o repositório apenas local, conforme pedido do usuário. Não criar remoto nem publicar sem nova instrução.
