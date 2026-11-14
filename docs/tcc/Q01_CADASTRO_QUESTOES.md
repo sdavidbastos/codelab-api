@@ -5,6 +5,13 @@ e confirmou **somente API do backend**, sem implementar formulário React nesta
 etapa. É uma antecipação do cadastro de conteúdo do MVP, não a conclusão das
 etapas de autenticação, autoria por professor ou avaliação de atividades.
 
+**Atualização B05 (10/11/2026):** todas as rotas abaixo agora exigem sessão de
+professor e são restritas ao autor. Mutações exigem `X-CSRF-Token`; identidade
+vem da sessão. Questões anteriores foram preservadas sem autor e exigem
+atribuição administrativa explícita para voltar ao acesso docente. A descrição
+da ausência de autenticação abaixo registra o recorte original da Q01.
+Consulte o [contrato vigente de sessão/autoria](B05_SESSOES_AUTORIZACAO.md).
+
 ## Rotas
 
 | Método | Rota | Comportamento |

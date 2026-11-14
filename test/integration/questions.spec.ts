@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { teacherSession, sessionClient, type TestSession } from '../helpers/auth.js';
 import { AppModule } from '../../src/app.module.js';
 import { validateDatabaseUrl } from '../../src/config/environment.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
@@ -15,6 +16,8 @@ const testUrl = validateDatabaseUrl(process.env.TEST_DATABASE_URL, true);
 describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
+  let session: TestSession;
+  const http = () => sessionClient(app, session);
   const ids: string[] = [];
   const body = () => ({
     title: `Soma ${randomUUID()}`,
@@ -31,7 +34,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     ],
   });
   async function create(patch: Record<string, unknown> = {}) {
-    const response = await request(app.getHttpServer())
+    const response = await http()
       .post('/api/questions')
       .send({ ...body(), ...patch })
       .expect(201);
@@ -44,9 +47,11 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     configureHttp(app);
     await app.init();
     prisma = app.get(PrismaService);
+    session = await teacherSession(app);
   });
   afterAll(async () => {
     if (prisma) await prisma.question.deleteMany({ where: { id: { in: ids } } });
+    if (prisma && session) await prisma.user.delete({ where: { id: session.userId } });
     await app?.close();
   });
 
@@ -62,7 +67,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     });
     expect(question.testCases[0]).not.toHaveProperty('questionId');
     expect(await prisma.questionTestCase.count({ where: { questionId: question.id } })).toBe(2);
-    const fetched = await request(app.getHttpServer())
+    const fetched = await http()
       .get(`/api/questions/${question.id}`)
       .expect(200);
     expect(fetched.body).toEqual(question);
@@ -75,14 +80,14 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
   });
   it('saves a draft without cases but refuses publication until a case is supplied', async () => {
     const question = await create({ testCases: [] });
-    await request(app.getHttpServer()).post(`/api/questions/${question.id}/publish`).expect(409);
+    await http().post(`/api/questions/${question.id}/publish`).expect(409);
     const stored = await prisma.question.findUniqueOrThrow({ where: { id: question.id } });
     expect(stored.status).toBe('DRAFT');
     expect(stored.updatedAt.toISOString()).toBe(question.updatedAt);
   });
   it('replaces the draft cases atomically and keeps other content', async () => {
     const question = await create();
-    const updated = await request(app.getHttpServer())
+    const updated = await http()
       .patch(`/api/questions/${question.id}`)
       .send({ title: 'Título revisado', testCases: [{ stdin: '0 0\n', expectedOutput: '0\n' }] })
       .expect(200);
@@ -93,7 +98,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
   });
   it('rejects duplicate input without changing the existing draft', async () => {
     const question = await create();
-    await request(app.getHttpServer())
+    await http()
       .patch(`/api/questions/${question.id}`)
       .send({
         title: 'Must not persist',
@@ -104,7 +109,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
       })
       .expect(400);
     expect(
-      (await request(app.getHttpServer()).get(`/api/questions/${question.id}`).expect(200)).body,
+      (await http().get(`/api/questions/${question.id}`).expect(200)).body,
     ).toEqual(question);
   });
   it('rolls back both question and case replacement if a later database write fails', async () => {
@@ -116,7 +121,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
       `CREATE TRIGGER q01_test_reject BEFORE INSERT ON "QuestionTestCase" FOR EACH ROW EXECUTE FUNCTION q01_test_reject_case()`,
     );
     try {
-      const response = await request(app.getHttpServer())
+      const response = await http()
         .patch(`/api/questions/${question.id}`)
         .send({
           title: 'Must roll back',
@@ -125,7 +130,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
         .expect(503);
       expect(response.body.message).toBe('Não foi possível acessar o cadastro de questões.');
       expect(
-        (await request(app.getHttpServer()).get(`/api/questions/${question.id}`).expect(200)).body,
+        (await http().get(`/api/questions/${question.id}`).expect(200)).body,
       ).toEqual(question);
     } finally {
       await prisma.$executeRawUnsafe(`DROP TRIGGER q01_test_reject ON "QuestionTestCase"`);
@@ -136,7 +141,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     const question = await create();
     const path = `/api/questions/${question.id}`;
     const published = (
-      await request(app.getHttpServer())
+      await http()
         .post(path + '/publish')
         .expect(200)
     ).body;
@@ -144,24 +149,24 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     expect(published.publishedAt).not.toBeNull();
     expect(
       (
-        await request(app.getHttpServer())
+        await http()
           .post(path + '/publish')
           .expect(200)
       ).body,
     ).toEqual(published);
-    await request(app.getHttpServer())
+    await http()
       .patch(path)
       .send({ testCases: [], title: 'Must not change' })
       .expect(409);
-    await request(app.getHttpServer()).delete(path).expect(409);
-    expect((await request(app.getHttpServer()).get(path).expect(200)).body).toEqual(published);
+    await http().delete(path).expect(409);
+    expect((await http().get(path).expect(200)).body).toEqual(published);
   });
   it('serializes case clearing against concurrent publication and never publishes an empty battery', async () => {
     const question = await create();
     const path = `/api/questions/${question.id}`;
     const responses = await Promise.all([
-      request(app.getHttpServer()).patch(path).send({ testCases: [] }),
-      request(app.getHttpServer()).post(path + '/publish'),
+      http().patch(path).send({ testCases: [] }),
+      http().post(path + '/publish'),
     ]);
     expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
     const stored = await prisma.question.findUniqueOrThrow({
@@ -174,7 +179,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
   it('returns bounded summaries with filters, without test data in list rows', async () => {
     const marker = randomUUID();
     const question = await create({ title: `Busca ${marker}` });
-    const result = await request(app.getHttpServer())
+    const result = await http()
       .get(`/api/questions?search=${marker}&status=DRAFT&page=1&pageSize=1`)
       .expect(200);
     expect(result.body).toMatchObject({ total: 1, page: 1, pageSize: 1 });
@@ -184,24 +189,24 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
   });
   it('deletes a draft and its cases, and returns 404 after deletion', async () => {
     const question = await create();
-    await request(app.getHttpServer()).delete(`/api/questions/${question.id}`).expect(204);
+    await http().delete(`/api/questions/${question.id}`).expect(204);
     expect(await prisma.questionTestCase.count({ where: { questionId: question.id } })).toBe(0);
-    await request(app.getHttpServer()).get(`/api/questions/${question.id}`).expect(404);
+    await http().get(`/api/questions/${question.id}`).expect(404);
   });
   it('rejects empty updates and returns 404 for unknown identifiers', async () => {
     const question = await create();
-    await request(app.getHttpServer()).patch(`/api/questions/${question.id}`).send({}).expect(400);
+    await http().patch(`/api/questions/${question.id}`).send({}).expect(400);
     const path = `/api/questions/${randomUUID()}`;
-    await request(app.getHttpServer()).get(path).expect(404);
-    await request(app.getHttpServer()).patch(path).send({ title: 'Novo título' }).expect(404);
-    await request(app.getHttpServer())
+    await http().get(path).expect(404);
+    await http().patch(path).send({ title: 'Novo título' }).expect(404);
+    await http()
       .post(path + '/publish')
       .expect(404);
-    await request(app.getHttpServer()).delete(path).expect(404);
+    await http().delete(path).expect(404);
   });
   it('persists published content across application shutdown/reopening', async () => {
     const question = await create();
-    await request(app.getHttpServer()).post(`/api/questions/${question.id}/publish`).expect(200);
+    await http().post(`/api/questions/${question.id}/publish`).expect(200);
     await app.close();
     const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = module.createNestApplication({ logger: false });
@@ -209,7 +214,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     await app.init();
     prisma = app.get(PrismaService);
     expect(
-      (await request(app.getHttpServer()).get(`/api/questions/${question.id}`).expect(200)).body
+      (await http().get(`/api/questions/${question.id}`).expect(200)).body
         .status,
     ).toBe('PUBLISHED');
   });
@@ -226,10 +231,11 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     await failedApp.init();
     try {
       const result = await request(failedApp.getHttpServer())
-        .post('/api/questions')
-        .send(body())
+        .post('/api/auth/login')
+        .set('Cookie', session.cookie).set('X-CSRF-Token', session.csrfToken)
+        .send({ email: 'synthetic@example.test', password: 'synthetic' })
         .expect(503);
-      expect(result.body.message).toBe('Não foi possível acessar o cadastro de questões.');
+      expect(result.body.message).toBe('Não foi possível acessar a autenticação.');
       expect(JSON.stringify(result.body)).not.toContain('postgresql:');
     } finally {
       await failedApp.close();

@@ -6,6 +6,9 @@ export interface ApiEnvironment {
   API_HOST: string;
   API_PORT: number;
   DATABASE_URL: string;
+  SESSION_TTL_SECONDS: number;
+  SESSION_COOKIE_SECURE: boolean;
+  AUTH_ALLOWED_ORIGINS: string[];
   JUDGE0_URL?: string;
   JUDGE0_AUTH_TOKEN?: string;
   JUDGE0_AUTH_HEADER?: string;
@@ -32,7 +35,26 @@ export function validateEnvironment(input: Record<string, unknown>): ApiEnvironm
   }
   const isTest = environment === 'test';
   const databaseUrl = validateDatabaseUrl(isTest ? input.TEST_DATABASE_URL : input.DATABASE_URL, isTest);
-  const result: ApiEnvironment = { NODE_ENV: environment, API_HOST: host, API_PORT: port, DATABASE_URL: databaseUrl };
+  const rawTtl = String(input.SESSION_TTL_SECONDS ?? '28800');
+  const ttl = /^\d+$/.test(rawTtl) ? Number(rawTtl) : NaN;
+  if (!Number.isSafeInteger(ttl) || ttl < 60 || ttl > 604800) throw new EnvironmentValidationError(['SESSION_TTL_SECONDS']);
+  const rawSecure = input.SESSION_COOKIE_SECURE ?? (environment === 'production' ? 'true' : 'false');
+  if (!['true', 'false'].includes(String(rawSecure)) || (environment === 'production' && String(rawSecure) !== 'true')) {
+    throw new EnvironmentValidationError(['SESSION_COOKIE_SECURE']);
+  }
+  const rawOrigins = input.AUTH_ALLOWED_ORIGINS ?? (environment === 'production' ? '' : 'http://localhost:5173,http://localhost:5175,http://localhost:3001');
+  let origins: string[];
+  try {
+    if (typeof rawOrigins !== 'string' || !rawOrigins) throw new Error();
+    origins = rawOrigins.split(',').map(value => {
+      const url = new URL(value.trim());
+      if (!['http:', 'https:'].includes(url.protocol) || url.origin !== value.trim() ||
+        (environment === 'production' && url.protocol !== 'https:')) throw new Error();
+      return url.origin;
+    });
+  } catch { throw new EnvironmentValidationError(['AUTH_ALLOWED_ORIGINS']); }
+  const result: ApiEnvironment = { NODE_ENV: environment, API_HOST: host, API_PORT: port, DATABASE_URL: databaseUrl,
+    SESSION_TTL_SECONDS: ttl, SESSION_COOKIE_SECURE: String(rawSecure) === 'true', AUTH_ALLOWED_ORIGINS: origins };
   const judgeUrl = isTest ? input.TEST_JUDGE0_URL : input.JUDGE0_URL;
   if (judgeUrl !== undefined && judgeUrl !== '') {
     try {

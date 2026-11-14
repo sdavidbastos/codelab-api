@@ -7,7 +7,7 @@ publica questões de prática. Use o [modelo JSON para preencher](docs/tcc/examp
 e o [guia de rotas](docs/tcc/Q01_CADASTRO_QUESTOES.md). Esta etapa foi solicitada
 somente no backend; a tela React ainda usa seus exemplos locais.
 
-O MVP usa integração HTTP direta ao Judge0, sem Redis/BullMQ ou worker próprios. B01/B02/B04 e E01 (execução de prática) estão prontas; a próxima tarefa é B05 (login e sessões). E01 foi antecipada pelo usuário antes da autenticação; a avaliação por turma/atividade e casos ocultos permanece pendente.
+O MVP usa integração HTTP direta ao Judge0, sem Redis/BullMQ ou worker próprios. B01/B02/B04/B05 e E01 (execução de prática) estão prontas; a próxima tarefa é B06 (turmas e matrículas). E01 foi antecipada pelo usuário antes da autenticação; a avaliação por turma/atividade e casos ocultos permanece pendente.
 
 ## Executar com Docker
 
@@ -25,7 +25,7 @@ curl http://localhost:3001/api/health/ready
 - `/api/health`: HTTP 200, `{"status":"ok","service":"codelab-api"}`; liveness do processo.
 - `/api/health/ready`: HTTP 200, `{"status":"ok","database":"up"}` após consulta real; HTTP 503, `{"status":"unavailable","database":"down"}` se o banco não responde.
 
-Readiness verifica a conexão ao PostgreSQL. Cadastro de usuários e execução de prática estão disponíveis; sessões e tentativas educacionais ainda serão implementadas. A localização do frontend React será definida posteriormente.
+Readiness verifica a conexão ao PostgreSQL. Cadastro de usuários, sessões e execução de prática estão disponíveis; tentativas educacionais permanecem pendentes. O frontend React está em `../codelab-web`.
 
 ```bash
 ./scripts/api logs
@@ -75,7 +75,7 @@ curl -i http://localhost:3001/api/users \
 
 O endpoint retorna **201** com `id`, `name`, `email`, `role: "STUDENT"` e
 `createdAt`. A senha do exemplo é pública e serve somente para teste local.
-O cadastro não inicia sessão; login será a B05. Não há listagem pública de usuários.
+O cadastro não inicia sessão; use o login da B05. Não há listagem pública de usuários.
 
 Nome: 2–120 caracteres, sem controles. E-mail: válido, até 254 caracteres,
 normalizado para minúsculas e sem espaços nas extremidades; duplicação retorna
@@ -146,34 +146,45 @@ por aluno. Limites, rede Docker, configuração privada e evidências estão no
 
 A interface está no repositório local independente [codelab-web](../codelab-web/README.md). Com esta API e o Judge0 ativos, execute `./scripts/web up` na raiz do frontend e abra http://localhost:5173. F01 entrega prática sem login/turmas, com 21 testes simulados e duas execuções reais pelo navegador.
 
+## Login e sessões — B05
+
+O backend já oferece `GET /api/auth/csrf`, `POST /api/auth/login`,
+`GET /api/auth/me` e `POST /api/auth/logout`. Faça o primeiro GET com o cookie
+jar habilitado; envie o CSRF retornado no header `X-CSRF-Token` do login,
+junto de `email`/`password` no JSON. O login renova o cookie e o CSRF.
+Use o novo CSRF nas próximas mutações protegidas. Sessão HttpOnly persistida
+no PostgreSQL, expiração absoluta de oito horas por padrão e logout revogável.
+
+O React ainda não tem formulário de login. A prática anônima E01/F01 continua
+funcionando. Configuração, sequência de chamadas e verificação estão no
+[guia B05](docs/tcc/B05_SESSOES_AUTORIZACAO.md).
+
 ## Preencher e cadastrar questões — Q01
 
 Edite `docs/tcc/examples/question.json` com título, enunciado, descrições de
-entrada/saída, objetivo, restrições, código inicial e casos de teste. Depois:
+entrada/saída, objetivo, restrições, código inicial e casos de teste. No cliente
+HTTP com cookie jar, faça login como professor pela B05 e envie:
 
-```bash
-curl -i http://localhost:3001/api/questions \
-  -H 'Content-Type: application/json' \
-  --data-binary @docs/tcc/examples/question.json
+```http
+POST /api/questions
+Content-Type: application/json
+X-CSRF-Token: <CSRF retornado pelo login>
 ```
 
-O retorno **201** contém `id`, estado `DRAFT` e os casos salvos. Substitua
-`ID_RETORNADO` pelo identificador recebido nos comandos abaixo:
-
-```bash
-curl http://localhost:3001/api/questions
-curl http://localhost:3001/api/questions/ID_RETORNADO
-curl -X PATCH http://localhost:3001/api/questions/ID_RETORNADO \
-  -H 'Content-Type: application/json' --data '{"title":"Soma de inteiros"}'
-curl -X POST http://localhost:3001/api/questions/ID_RETORNADO/publish
-```
+Use o conteúdo do arquivo como corpo JSON. O retorno **201** contém `id`, estado
+`DRAFT` e os casos salvos. O cookie é enviado pelo cliente. Consultas usam GET;
+edição PATCH, publicação POST `/api/questions/:id/publish` e exclusão DELETE
+requerem também CSRF. Todas as rotas exigem professor e se restringem às suas
+questões, inclusive busca, paginação e questões publicadas. Outra autoria → 404.
 
 Questões publicadas ficam imutáveis; novas alterações exigem outro rascunho.
 Rascunho sem casos pode ser salvo, mas a publicação exige ao menos um caso.
 `DELETE /api/questions/:id` exclui somente rascunhos. A lista aceita `page`,
 `pageSize` (máximo 50), `status=DRAFT|PUBLISHED` e busca por título `search`.
+Questões anteriores à B05 ficam preservadas sem autor e fora do acesso docente
+até atribuição administrativa explícita; não são apropriadas automaticamente.
 
-Todos os casos desta fase são **públicos**. Não há autenticação/autoria docente
-nem testes ocultos neste cadastro local. Cadastrar/publicar não executa código
-ou cria atividade para uma turma. A execução de uma bateria vinculada à questão
-e a ligação da tela React ao catálogo persistido serão etapas posteriores.
+Todos os casos desta fase são exemplos **públicos**; não há casos ocultos.
+Cadastrar/publicar não executa código ou cria atividade para uma turma.
+A execução de bateria e a ligação da tela React ao catálogo persistido ficam
+para etapas posteriores. Contratos de conteúdo: [Q01](docs/tcc/Q01_CADASTRO_QUESTOES.md).

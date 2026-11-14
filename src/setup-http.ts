@@ -1,4 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export function createInputValidationPipe(): ValidationPipe {
   return new ValidationPipe({
@@ -11,5 +12,10 @@ export function createInputValidationPipe(): ValidationPipe {
 
 export function configureHttp(app: INestApplication): void {
   app.setGlobalPrefix('api');
+  app.use('/api/auth', (_request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('Pragma', 'no-cache');
+    next();
+  });
   app.useGlobalPipes(createInputValidationPipe());
 }

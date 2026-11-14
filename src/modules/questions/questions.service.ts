@@ -63,11 +63,12 @@ export class QuestionsService {
     }
   }
 
-  create(input: CreateQuestionDto) {
+  create(input: CreateQuestionDto, authorId: string) {
     return this.safe(async () => {
       const testCases = casesData(input.testCases ?? []);
       return this.prisma.question.create({
         data: {
+          authorId,
           title: input.title,
           statement: input.statement,
           learningObjective: input.learningObjective,
@@ -84,9 +85,10 @@ export class QuestionsService {
     });
   }
 
-  list(query: ListQuestionsDto) {
+  list(query: ListQuestionsDto, authorId: string) {
     return this.safe(async () => {
       const where: Prisma.QuestionWhereInput = {
+        authorId,
         status: query.status,
         ...(query.search ? { title: { contains: query.search, mode: 'insensitive' } } : {}),
       };
@@ -118,10 +120,10 @@ export class QuestionsService {
     });
   }
 
-  get(id: string) {
+  get(id: string, authorId: string) {
     return this.safe(async () => {
       const question = await this.prisma.question.findUnique({
-        where: { id },
+        where: { id, authorId },
         select: questionSelect,
       });
       if (!question) throw new NotFoundException('Questão não encontrada.');
@@ -129,7 +131,7 @@ export class QuestionsService {
     });
   }
 
-  update(id: string, input: UpdateQuestionDto) {
+  update(id: string, input: UpdateQuestionDto, authorId: string) {
     return this.safe(async () => {
       if (!Object.values(input).some((value) => value !== undefined))
         throw new BadRequestException('Informe ao menos um campo para atualizar.');
@@ -137,7 +139,7 @@ export class QuestionsService {
       return this.prisma.$transaction(async (tx) => {
         // UPDATE locks the parent before changing cases and serializes publication.
         const changed = await tx.question.updateMany({
-          where: { id, status: 'DRAFT' },
+          where: { id, authorId, status: 'DRAFT' },
           data: {
             title: input.title,
             statement: input.statement,
@@ -150,7 +152,7 @@ export class QuestionsService {
           },
         });
         if (!changed.count) {
-          if (!(await tx.question.findUnique({ where: { id }, select: { id: true } })))
+          if (!(await tx.question.findUnique({ where: { id, authorId }, select: { id: true } })))
             throw new NotFoundException('Questão não encontrada.');
           throw new ConflictException(
             'Uma questão publicada não pode ser alterada. Crie um novo rascunho.',
@@ -163,25 +165,25 @@ export class QuestionsService {
               data: testCases.map((item) => ({ ...item, questionId: id })),
             });
         }
-        return tx.question.findUniqueOrThrow({ where: { id }, select: questionSelect });
+        return tx.question.findUniqueOrThrow({ where: { id, authorId }, select: questionSelect });
       });
     });
   }
 
-  publish(id: string) {
+  publish(id: string, authorId: string) {
     return this.safe(() =>
       this.prisma.$transaction(async (tx) => {
         const locked = await tx.question.updateMany({
-          where: { id, status: 'DRAFT' },
+          where: { id, authorId, status: 'DRAFT' },
           data: { updatedAt: new Date() },
         });
-        const question = await tx.question.findUnique({ where: { id }, select: questionSelect });
+        const question = await tx.question.findUnique({ where: { id, authorId }, select: questionSelect });
         if (!question) throw new NotFoundException('Questão não encontrada.');
         if (!locked.count) return question; // Already published: idempotent, unchanged.
         if (!question.testCases.length)
           throw new ConflictException('Adicione ao menos um caso de teste antes de publicar.');
         return tx.question.update({
-          where: { id },
+          where: { id, authorId },
           data: { status: 'PUBLISHED', publishedAt: new Date() },
           select: questionSelect,
         });
@@ -189,11 +191,11 @@ export class QuestionsService {
     );
   }
 
-  remove(id: string) {
+  remove(id: string, authorId: string) {
     return this.safe(async () => {
-      const deleted = await this.prisma.question.deleteMany({ where: { id, status: 'DRAFT' } });
+      const deleted = await this.prisma.question.deleteMany({ where: { id, authorId, status: 'DRAFT' } });
       if (!deleted.count) {
-        if (!(await this.prisma.question.findUnique({ where: { id }, select: { id: true } })))
+        if (!(await this.prisma.question.findUnique({ where: { id, authorId }, select: { id: true } })))
           throw new NotFoundException('Questão não encontrada.');
         throw new ConflictException('Uma questão publicada não pode ser excluída.');
       }

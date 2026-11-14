@@ -1,0 +1,57 @@
+{
+  "task": "B05",
+  "date": "2026-11-10",
+  "repository": "codelab-api",
+  "verification": {
+    "fast": {
+      "passed": 155,
+      "suites": 8,
+      "command": "npm run typecheck && npm run build && npm test (Node 24 Docker, network disabled)"
+    },
+    "integration": {
+      "passed": 64,
+      "suites": 5,
+      "auth_cases": 24,
+      "command": "./scripts/api test-db",
+      "database": "disposable PostgreSQL tmpfs, TEST_DATABASE_URL only",
+      "judge0": "HTTP simulated"
+    },
+    "migration": {
+      "name": "20261110000100_auth_sessions",
+      "test_deploys": 2,
+      "second_deploy": "no pending migrations",
+      "local_development": "applied without reset; db-status up to date"
+    },
+    "local_read_only_checks": {
+      "GET /api/health/ready": 200,
+      "GET /api/auth/me (no cookie)": 401,
+      "GET /api/questions (no cookie)": 401
+    },
+    "shell_syntax": "passed",
+    "git_diff_check": "passed"
+  },
+  "covered": [
+    "login/logout and absolute expiry",
+    "cookie HttpOnly, SameSite, Secure configuration",
+    "CSRF on login/logout and protected writes",
+    "origin rejection",
+    "hash-only persistence",
+    "rotation and replay prevention",
+    "transaction rollback on session-write failure",
+    "independent sessions",
+    "persisted login limits and API restart",
+    "atomic concurrent login and rate limits",
+    "anonymous issuance limits and expiry cleanup",
+    "role escalation rejection and fresh server role",
+    "question ownership across every operation and paginated totals",
+    "legacy ownerless questions preserved and inaccessible",
+    "sanitized real database failures"
+  ],
+  "limits": [
+    "no frontend login screen or login browser test",
+    "no new real Judge0 execution",
+    "no turmas/matriculas or hidden cases",
+    "proxy IP limit aggregates clients until trusted-proxy operation is designed",
+    "no remote CI execution or publication"
+  ]
+}

@@ -5,12 +5,14 @@ import { HealthModule } from './modules/health/health.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { ExecutionsModule } from './modules/executions/executions.module.js';
 import { QuestionsModule } from './modules/questions/questions.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, skipProcessEnv: true, cache: true, validate: validateEnvironment }),
     HealthModule,
     UsersModule,
+    AuthModule,
     ExecutionsModule,
     QuestionsModule,
   ],

@@ -22,6 +22,8 @@ src/
   database/           # provider Prisma e ciclo de vida do pool
   modules/health/     # liveness e readiness de banco
   modules/users/      # cadastro de aluno e credenciais
+  modules/auth/       # sessões, CSRF e limitação persistida
+  modules/questions/  # autoria docente de questões e casos públicos
   modules/executions/ # prática local: envio e consulta
   integrations/judge0/# port e adapter HTTP do executor
   cli/                # criação administrativa de professor
@@ -39,14 +41,13 @@ PostgreSQL educacional é fonte de verdade. Prisma usa `adapter-pg`, conexão va
 
 ## Avaliação e identidade
 
-O navegador fala com o NestJS; somente o Judge0 executa soluções, por HTTP e com isolamento/limites do motor. A API não consulta bancos/Redis do executor. Identidade/papel derivam do servidor; sessão prevista em cookie HttpOnly com expiração/revogação e CSRF. Autorização por recurso/turma é obrigatória além do papel.
+O navegador fala com o NestJS; somente o Judge0 executa soluções, por HTTP e com isolamento/limites do motor. A API não consulta bancos/Redis do executor. Identidade/papel derivam do servidor; sessão B05 em cookie HttpOnly com expiração/revogação e CSRF. Autorização por recurso/turma é obrigatória além do papel.
 
 B04 implementada: `User` com UUID, nome, e-mail único/normalizado, hash de senha,
 papel `STUDENT`/`TEACHER` e timestamps. `POST /api/users` cria somente alunos;
 professor é criado pela CLI administrativa, sem promoção automática de conta
 existente. DTO compartilhado pelo HTTP e CLI, controller pequeno, serviço com
-seleção explícita dos campos públicos e provider de hash. Não há sessão/login
-ou listagem pública nesta etapa. [Relatório B04](B04_USUARIOS_CREDENCIAIS.md).
+seleção explícita dos campos públicos e provider de hash. B05 acrescentou sessão/login; não há listagem pública de usuários. [Relatório B04](B04_USUARIOS_CREDENCIAIS.md).
 
 E01, antecipada pelo usuário antes da autenticação: `POST /api/executions`
 recebe código Python 3, stdin e esperado opcional; `GET /api/executions/:id`
@@ -54,7 +55,7 @@ consulta e persiste o resultado. `CodeExecution` guarda código/entrada, linguag
 descoberta, token privado, estado e resultado selecionado. Nenhuma rota retorna
 token ou código armazenado. É prática local sem aluno/atividade, sem bateria
 oculta e sem percentual/nota. O cadastro e as novas rotas seguem publicados
-somente em localhost; sessões/autorização serão a próxima etapa.
+somente em localhost; B05 já oferece sessões/autorização; a prática E01 continua anônima.
 
 O adapter implementa `Judge0Port` e controla URL, autenticação do executor,
 linguagem, Base64/UTF-8, campos consultados e limites. O serviço persiste antes
@@ -74,6 +75,21 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04 concluídas, B03 adiada, próxima B05 (sessões). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04/B05 concluídas, B03 adiada, próxima B06 (turmas/matrículas). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
+
+## Sessões e autoria — B05
+
+`AuthSession` persiste apenas o hash do token aleatório do cookie HttpOnly,
+com usuário opcional no bootstrap CSRF e expiração absoluta. Login consome a
+sessão anterior e grava a nova em transação; logout a revoga. CSRF HMAC ligado
+à sessão é exigido em login/logout e nas mutações protegidas. Origem é validada
+contra configuração explícita, sem CORS com credenciais. `AuthRateLimit` usa
+incrementos atômicos e janelas fixas em PostgreSQL, sem Redis/worker.
+
+`SessionGuard` consulta identidade/papel no servidor. `Questions` exige TEACHER
+e filtra cada operação/lista por `authorId` da sessão. Questões antigas foram
+preservadas com autor nulo, sem atribuição implícita a qualquer conta. E01/F01
+mantêm prática anônima. Login visual e autorização por matrícula/atividade são
+etapas posteriores. [Contrato, configuração e testes B05](B05_SESSOES_AUTORIZACAO.md).

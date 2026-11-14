@@ -5,11 +5,11 @@ const TEST_DATABASE_URL = 'postgresql://codelab_test:synthetic@db-test:5432/code
 
 describe('API environment', () => {
   it('defaults HTTP settings but requires a supplied database connection', () => {
-    expect(validateEnvironment({ DATABASE_URL })).toEqual({ NODE_ENV: 'development', API_HOST: '0.0.0.0', API_PORT: 3000, DATABASE_URL });
+    expect(validateEnvironment({ DATABASE_URL })).toMatchObject({ NODE_ENV: 'development', API_HOST: '0.0.0.0', API_PORT: 3000, DATABASE_URL });
   });
   it('parses the port and accepts a test environment and loopback host', () => {
     expect(validateEnvironment({ NODE_ENV: 'test', TEST_DATABASE_URL, API_HOST: '127.0.0.1', API_PORT: '3001' }))
-      .toEqual({ NODE_ENV: 'test', API_HOST: '127.0.0.1', API_PORT: 3001, DATABASE_URL: TEST_DATABASE_URL });
+      .toMatchObject({ NODE_ENV: 'test', API_HOST: '127.0.0.1', API_PORT: 3001, DATABASE_URL: TEST_DATABASE_URL });
   });
   it.each(['0', '65536', '-1', '3.5', '3000suffix', '3e3', '', 'secret-value'])('rejects invalid port %s', API_PORT => {
     expect(() => validateEnvironment({ API_PORT })).toThrow(EnvironmentValidationError);
@@ -63,5 +63,25 @@ describe('API environment', () => {
     const result = validateEnvironment({ NODE_ENV: 'test', TEST_DATABASE_URL, JUDGE0_URL: 'http://production:2358', JUDGE0_AUTH_TOKEN: 'private' });
     expect(result).not.toHaveProperty('JUDGE0_URL'); expect(result).not.toHaveProperty('JUDGE0_AUTH_TOKEN');
     expect(() => validateEnvironment({ NODE_ENV: 'test', TEST_DATABASE_URL, TEST_JUDGE0_URL: 'http://production:2358' })).toThrow('TEST_JUDGE0_URL');
+  });
+  it('defaults to an eight-hour session and local origins without enabling credentialed CORS', () => {
+    expect(validateEnvironment({ DATABASE_URL })).toMatchObject({
+      SESSION_TTL_SECONDS: 28800, SESSION_COOKIE_SECURE: false,
+      AUTH_ALLOWED_ORIGINS: ['http://localhost:5173', 'http://localhost:5175', 'http://localhost:3001'],
+    });
+  });
+  it.each(['0', '59', '604801', '3e3', 'private-invalid-value'])('rejects invalid session TTL %s', SESSION_TTL_SECONDS => {
+    expect(() => validateEnvironment({ DATABASE_URL, SESSION_TTL_SECONDS })).toThrow('SESSION_TTL_SECONDS');
+  });
+  it('requires secure cookies and explicit HTTPS origins in production', () => {
+    expect(() => validateEnvironment({ DATABASE_URL, NODE_ENV: 'production' })).toThrow('AUTH_ALLOWED_ORIGINS');
+    expect(() => validateEnvironment({ DATABASE_URL, NODE_ENV: 'production', SESSION_COOKIE_SECURE: 'false' })).toThrow('SESSION_COOKIE_SECURE');
+    expect(validateEnvironment({ DATABASE_URL, NODE_ENV: 'production', AUTH_ALLOWED_ORIGINS: 'https://codelab.example' }))
+      .toMatchObject({ SESSION_COOKIE_SECURE: true, AUTH_ALLOWED_ORIGINS: ['https://codelab.example'] });
+    expect(() => validateEnvironment({ DATABASE_URL, SESSION_COOKIE_SECURE: 'maybe' })).toThrow('SESSION_COOKIE_SECURE');
+  });
+  it.each(['*', 'null', 'https://user:secret@site.example', 'https://site.example/path', 'https://site.example?key=secret'])
+  ('rejects an invalid origin configuration without echoing its value', AUTH_ALLOWED_ORIGINS => {
+    expect(() => validateEnvironment({ DATABASE_URL, AUTH_ALLOWED_ORIGINS })).toThrow('Configuração inválida: AUTH_ALLOWED_ORIGINS.');
   });
 });

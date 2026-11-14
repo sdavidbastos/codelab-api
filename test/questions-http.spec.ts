@@ -2,6 +2,9 @@ import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { SessionGuard } from '../src/modules/auth/session.guard.js';
+import type { AuthRequest } from '../src/modules/auth/auth-http.js';
+import type { ExecutionContext } from '@nestjs/common';
 import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { QuestionsService } from '../src/modules/questions/questions.service.js';
@@ -18,6 +21,13 @@ describe('Question transport (service simulated, no database/executor)', () => {
   };
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideGuard(SessionGuard).useValue({ canActivate(context: ExecutionContext) {
+        context.switchToHttp().getRequest<AuthRequest>().auth = {
+          token: 'a'.repeat(64), tokenHash: 'b'.repeat(64), expiresAt: new Date(),
+          user: { id: '40000000-0000-4000-8000-000000000001', name: 'Synthetic teacher', email: 'teacher@example.test', role: 'TEACHER' },
+        };
+        return true;
+      } })
       .overrideProvider(PrismaService)
       .useValue({})
       .overrideProvider(QuestionsService)
