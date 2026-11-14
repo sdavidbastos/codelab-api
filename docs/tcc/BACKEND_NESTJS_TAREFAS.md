@@ -4,9 +4,9 @@ Data: 7 de novembro de 2026. Orientação do usuário: começar pelo backend e e
 
 O React fica para sua etapa própria. O backend está em `codelab-api`, com Git/lockfile/Docker/CI próprios; o executor permanece em `judge0`. A separação foi solicitada após a B01. Isso não declara concluída toda a transição de produto. Os serviços Rails existentes permanecem recuperáveis durante a substituição.
 
-**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05 concluídas; ordem restante: **B06 → … → B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
+**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05/B06 concluídas; ordem restante: **B07 → … → B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
 
-**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01 e B05 entregues; a próxima tarefa é B06.
+**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01, B05 e B06 entregues; a próxima tarefa é B07.
 
 ## Ordem de execução
 
@@ -39,14 +39,16 @@ B14 não exige o frontend pronto nem conclui sozinha a validação de experiênc
 - [x] **B04 — concluída.** Cadastro de aluno, e-mail único/normalizado, hash scrypt e criação administrativa de professor. **58 testes rápidos + 14 de integração aprovados**; migração aplicada à API local. [Entrega e verificação manual](B04_USUARIOS_CREDENCIAIS.md).
 - [x] **E01 — concluída.** `POST /api/executions` e `GET /api/executions/:id`, execução de prática sem autenticação conforme solicitado. **105 testes rápidos, 27 de integração com executor simulado e 6 execuções reais via NestJS/Judge0 aprovados**. [Entrega e exemplos](E01_EXECUCAO_HTTP.md).
 - [x] **B05 — concluída.** Sessões revogáveis em PostgreSQL, login/logout/expiração, cookie HttpOnly, CSRF, limitação persistida e autorização docente por autoria em Q01. **155 testes rápidos + 64 de integração aprovados**. [Entrega e uso](B05_SESSOES_AUTORIZACAO.md).
-- [ ] **B06–B15 — pendentes.** Serão detalhadas/implementadas na ordem acima, com revisão da entrega anterior.
+- [x] **B06 — concluída.** Turmas com responsável docente, matrícula manual por e-mail, vínculo único com revogação/reativação e escopo em detalhes/listas/totais. **195 testes rápidos + 88 de integração aprovados**. [Entrega e uso](B06_TURMAS_MATRICULAS.md).
+- [ ] **B07–B15 — pendentes.** Serão detalhadas/implementadas na ordem acima, com revisão da entrega anterior.
 
 B10 está parcialmente implementada pela E01 (envio/consulta unitários); lote parcial ainda não foi implementado. B11/B12 educacionais continuam pendentes: `CodeExecution` é prática local, sem matrícula, versão de exercício ou rodada de bateria.
 
-**Próxima tarefa: B06 — turmas e matrículas.** Implementar responsável docente,
-matrícula única e consultas/alterações restritas ao vínculo, usando a sessão
-B05. Testar acesso cruzado entre professores e alunos. Filas próprias continuam
-adiadas. Login visual no React é uma fatia posterior, sem ampliar esta entrega.
+**Próxima tarefa: B07 — exercícios e versões.** Revisar a antecipação Q01,
+implementar rascunho/publicação com versões imutáveis, linguagem e limites,
+com autoria/autorização docente. O congelamento de Q01 ainda não é um histórico
+de versões. B06 não entrega as telas React de turmas/matrículas; login visual
+continua em sua fatia própria. Filas/worker próprios continuam adiados.
 
 ## Fluxo mínimo de avaliação planejado
 
@@ -68,4 +70,4 @@ Esse fluxo é planejamento para B10–B13, não uma funcionalidade já implement
 
 ## Interface antecipada — F01
 
-O usuário priorizou o MVP e solicitou a interface React depois da E01. F01 foi entregue no repositório independente `../codelab-web`, consumindo somente `/api` do NestJS: editor Python, entrada/esperado, resultado, rascunhos e retomada. Há 21 testes de UI com API simulada e um fluxo de navegador com duas execuções reais. F01 não implementa tela de login ou turmas; o backend B05 foi entregue depois. B06–B15 continuam pendentes. [Relatório local da interface](../../../codelab-web/docs/F01_INTERFACE_REACT.md).
+O usuário priorizou o MVP e solicitou a interface React depois da E01. F01 foi entregue no repositório independente `../codelab-web`, consumindo somente `/api` do NestJS: editor Python, entrada/esperado, resultado, rascunhos e retomada. Há 21 testes de UI com API simulada e um fluxo de navegador com duas execuções reais. F01 não implementa tela de login ou turmas; os backends B05/B06 foram entregues depois. B07–B15 continuam pendentes. [Relatório local da interface](../../../codelab-web/docs/F01_INTERFACE_REACT.md).

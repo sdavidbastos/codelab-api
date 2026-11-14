@@ -7,7 +7,7 @@ publica questões de prática. Use o [modelo JSON para preencher](docs/tcc/examp
 e o [guia de rotas](docs/tcc/Q01_CADASTRO_QUESTOES.md). Esta etapa foi solicitada
 somente no backend; a tela React ainda usa seus exemplos locais.
 
-O MVP usa integração HTTP direta ao Judge0, sem Redis/BullMQ ou worker próprios. B01/B02/B04/B05 e E01 (execução de prática) estão prontas; a próxima tarefa é B06 (turmas e matrículas). E01 foi antecipada pelo usuário antes da autenticação; a avaliação por turma/atividade e casos ocultos permanece pendente.
+O MVP usa integração HTTP direta ao Judge0, sem Redis/BullMQ ou worker próprios. B01/B02/B04/B05/B06 e E01 (execução de prática) estão prontas; a próxima tarefa é B07 (exercícios e versões). E01 foi antecipada pelo usuário antes da autenticação; a avaliação por turma/atividade e casos ocultos permanece pendente.
 
 ## Executar com Docker
 
@@ -188,3 +188,24 @@ Todos os casos desta fase são exemplos **públicos**; não há casos ocultos.
 Cadastrar/publicar não executa código ou cria atividade para uma turma.
 A execução de bateria e a ligação da tela React ao catálogo persistido ficam
 para etapas posteriores. Contratos de conteúdo: [Q01](docs/tcc/Q01_CADASTRO_QUESTOES.md).
+
+## Turmas e matrículas — B06
+
+Com sessão docente B05 e `X-CSRF-Token` atual:
+
+- `POST /api/classrooms`, com `name` e `description` opcional, cria turma com
+  responsabilidade derivada da sessão. `PATCH /api/classrooms/:id` edita esses campos.
+- `POST /api/classrooms/:id/enrollments`, com `{ "email": "aluno@example.test" }`,
+  matricula um aluno já cadastrado. Matrícula ativa duplicada retorna 409.
+- `GET /api/classrooms/:id/enrollments` lista participantes ativos somente para
+  o responsável. Use `student.id` no DELETE da mesma rota para revogar o vínculo.
+  A linha é preservada; nova matrícula reativa o mesmo ID.
+- `GET /api/classrooms` lista as próprias turmas docentes ou as matrículas ativas
+  do aluno. `GET /api/classrooms/:id` aplica o mesmo vínculo. Outra turma → 404.
+
+As duas listas são paginadas (`page`, `pageSize`, máximo 50); a de turmas aceita
+`search` por nome. Contagens são restritas ao ator. Alunos não recebem dados dos
+colegas, e as mutações exigem cookie/CSRF. A interface React continua na etapa
+própria; a prática anônima mantém seu contrato.
+
+Contrato, campos e exemplos no [guia B06](docs/tcc/B06_TURMAS_MATRICULAS.md).

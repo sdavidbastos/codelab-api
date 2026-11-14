@@ -24,6 +24,7 @@ src/
   modules/users/      # cadastro de aluno e credenciais
   modules/auth/       # sessões, CSRF e limitação persistida
   modules/questions/  # autoria docente de questões e casos públicos
+  modules/classrooms/ # turmas e ciclo de matrícula/revogação
   modules/executions/ # prática local: envio e consulta
   integrations/judge0/# port e adapter HTTP do executor
   cli/                # criação administrativa de professor
@@ -75,7 +76,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04/B05 concluídas, B03 adiada, próxima B06 (turmas/matrículas). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04/B05/B06 concluídas, B03 adiada, próxima B07 (exercícios e versões). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -93,3 +94,20 @@ e filtra cada operação/lista por `authorId` da sessão. Questões antigas fora
 preservadas com autor nulo, sem atribuição implícita a qualquer conta. E01/F01
 mantêm prática anônima. Login visual e autorização por matrícula/atividade são
 etapas posteriores. [Contrato, configuração e testes B05](B05_SESSOES_AUTORIZACAO.md).
+
+## Turmas e vínculos — B06
+
+`ClassroomsModule` reúne controllers/serviços separados de turmas e matrículas,
+com sessão/CSRF B05 e Prisma. `Classroom.teacherId` é derivado do ator docente.
+`Enrollment` possui vínculo único por turma/aluno, revogação sem exclusão e
+reativação da mesma identidade. FKs restritivas preservam relações.
+
+Professor administra somente suas turmas. Aluno consulta somente aquelas com
+matrícula ativa e não acessa a lista de colegas. Listas filtram vínculo no banco,
+antes de paginar/contar, com snapshot RepeatableRead para itens e total.
+Matrícula/revogação bloqueiam a turma em transação com filtro de responsabilidade,
+serializando concorrência e sem criar filas/worker.
+
+A matrícula é manual, pelo e-mail de conta STUDENT existente. Não há autoinscrição,
+transferência ou exclusão de turma nesta fatia. E01/F01 permanecem prática anônima.
+B06 conclui a API, não as telas React da T08. [Contrato e verificação](B06_TURMAS_MATRICULAS.md).

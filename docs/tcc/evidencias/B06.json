@@ -1,0 +1,67 @@
+{
+  "task": "B06",
+  "date": "2026-11-14",
+  "repository": "codelab-api",
+  "previous_step_commit": {
+    "task": "B05",
+    "commit": "1c00ab3"
+  },
+  "verification": {
+    "fast": {
+      "passed": 195,
+      "suites": 9,
+      "b06_transport_cases": 40,
+      "command": "npm run db:generate && npm run check (Node 24 Docker, network disabled)"
+    },
+    "integration": {
+      "passed": 88,
+      "suites": 6,
+      "b06_cases": 24,
+      "command": "./scripts/api test-db",
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only",
+      "sessions": "real HTTP login and persistent B05 sessions",
+      "failure_cases": "unreachable real database with authentication simulated only for B06 service failure checks",
+      "judge0": "existing E01 regression uses simulated HTTP executor"
+    },
+    "migration": {
+      "name": "20261114000100_classrooms_enrollments",
+      "test_deploys": 2,
+      "second_deploy": "no pending migrations",
+      "local_development": "applied by ./scripts/api up without reset or volume removal"
+    },
+    "local_read_only_checks": {
+      "GET /api/health/ready": 200,
+      "GET /api/classrooms without session": 401,
+      "GET /api/classrooms/:id/enrollments without session": 401
+    },
+    "shell_syntax": "passed",
+    "git_diff_check": "passed"
+  },
+  "covered": [
+    "classroom creation and partial edits",
+    "responsible teacher from session; identity fields rejected",
+    "teacher and student list/detail scoping including paginated totals",
+    "student projection omits peer information and account emails",
+    "teacher-only roster and enrollment administration",
+    "normalized enrollment email of existing student accounts only",
+    "database and API uniqueness",
+    "concurrent duplicate enrollment returns 201/409",
+    "durable revocation, idempotent repeat and same-ID reactivation",
+    "revocation affects only the requested classroom",
+    "concurrent enrollment/revocation preserves committed visibility",
+    "real session and data persistence across application restart",
+    "CSRF guards on all mutations",
+    "real insert failure rolls back enrollment without changing classroom timestamps",
+    "restrictive foreign keys preserve relationships",
+    "sanitized database failures"
+  ],
+  "limits": [
+    "backend only; no React login/classroom screens",
+    "manual teacher enrollment; no self-enrollment/invites",
+    "no classroom deletion or ownership transfer",
+    "current enrollment state retained; no complete lifecycle audit log",
+    "no activity/attempt linkage, hidden cases or official grades",
+    "no new real Judge0 execution",
+    "no remote CI run or publication"
+  ]
+}

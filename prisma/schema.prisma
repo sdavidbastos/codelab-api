@@ -24,6 +24,8 @@ model User {
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
   sessions     AuthSession[]
   questions    Question[]
+  classrooms   Classroom[]
+  enrollments  Enrollment[]
 }
 
 enum ExecutionState {
@@ -109,4 +111,33 @@ model AuthRateLimit {
   expiresAt DateTime @db.Timestamptz(3)
 
   @@index([expiresAt])
+}
+
+model Classroom {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String       @db.VarChar(120)
+  description String       @default("") @db.Text
+  teacherId   String       @db.Uuid
+  teacher     User         @relation(fields: [teacherId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+  enrollments Enrollment[]
+
+  @@index([teacherId, createdAt])
+}
+
+// One durable link per student/classroom; revocation preserves its identity.
+model Enrollment {
+  id          String    @id @default(uuid()) @db.Uuid
+  classroomId String    @db.Uuid
+  classroom   Classroom @relation(fields: [classroomId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  studentId   String    @db.Uuid
+  student     User      @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  revokedAt   DateTime? @db.Timestamptz(3)
+
+  @@unique([classroomId, studentId])
+  @@index([studentId, revokedAt, classroomId])
+  @@index([classroomId, revokedAt, createdAt])
 }
