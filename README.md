@@ -7,7 +7,7 @@ publica questões de prática. Use o [modelo JSON para preencher](docs/tcc/examp
 e o [guia de rotas](docs/tcc/Q01_CADASTRO_QUESTOES.md). Esta etapa foi solicitada
 somente no backend; a tela React ainda usa seus exemplos locais.
 
-O MVP usa integração HTTP direta ao Judge0, sem Redis/BullMQ ou worker próprios. B01/B02/B04/B05/B06 e E01 (execução de prática) estão prontas; a próxima tarefa é B07 (exercícios e versões). E01 foi antecipada pelo usuário antes da autenticação; a avaliação por turma/atividade e casos ocultos permanece pendente.
+O MVP usa integração HTTP direta ao Judge0, sem Redis/BullMQ ou worker próprios. B01/B02/B04/B05/B06/B07 e E01 (execução de prática) estão prontas; a próxima tarefa é B08 (casos públicos/ocultos). E01 foi antecipada pelo usuário antes da autenticação; a avaliação por turma/atividade e casos ocultos permanece pendente.
 
 ## Executar com Docker
 
@@ -177,9 +177,10 @@ edição PATCH, publicação POST `/api/questions/:id/publish` e exclusão DELET
 requerem também CSRF. Todas as rotas exigem professor e se restringem às suas
 questões, inclusive busca, paginação e questões publicadas. Outra autoria → 404.
 
-Questões publicadas ficam imutáveis; novas alterações exigem outro rascunho.
+Versões publicadas ficam imutáveis. Para revisar o mesmo exercício, use POST
+`/api/questions/:id/draft`, edite por PATCH e publique a próxima versão.
 Rascunho sem casos pode ser salvo, mas a publicação exige ao menos um caso.
-`DELETE /api/questions/:id` exclui somente rascunhos. A lista aceita `page`,
+`DELETE /api/questions/:id` exclui somente rascunhos que nunca foram publicados. A lista aceita `page`,
 `pageSize` (máximo 50), `status=DRAFT|PUBLISHED` e busca por título `search`.
 Questões anteriores à B05 ficam preservadas sem autor e fora do acesso docente
 até atribuição administrativa explícita; não são apropriadas automaticamente.
@@ -209,3 +210,22 @@ colegas, e as mutações exigem cookie/CSRF. A interface React continua na etapa
 própria; a prática anônima mantém seu contrato.
 
 Contrato, campos e exemplos no [guia B06](docs/tcc/B06_TURMAS_MATRICULAS.md).
+
+## Exercícios e versões — B07
+
+A API Questions agora publica snapshots numerados e independentes de conteúdo,
+casos públicos, linguagem e limites. POST `/:id/publish` produz a versão seguinte;
+repetição enquanto PUBLISHED não duplica o histórico. GET `/:id/versions` lista
+resumos paginados e GET `/:id/versions/1` recupera a primeira publicação.
+POST `/:id/draft` abre edição sem alterar as versões anteriores. Todas as rotas
+exigem o professor autor; mutações também exigem o CSRF B05.
+
+Criação/PATCH aceitam limites inteiros explícitos: `cpuTimeLimitSeconds` 1–2,
+`wallTimeLimitSeconds` até 5 (pelo menos CPU), `memoryLimitKb` 16384–128000.
+Padrões: 2/5/128000. Linguagem: Python 3. São metadados para a avaliação futura;
+a prática E01 mantém seus limites e seu contrato. Publicações Q01 anteriores
+foram preservadas como versão 1, sem atribuir automaticamente os registros sem autor.
+
+[Contrato, migração e evidências B07](docs/tcc/B07_EXERCICIOS_VERSOES.md).
+A interface F02 de login/turmas está pronta em `../codelab-web`; o formulário
+React de exercícios e o cadastro visual de alunos continuam pendentes.

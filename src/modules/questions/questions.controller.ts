@@ -16,6 +16,8 @@ import {
   ListQuestionsDto,
   PublishQuestionDto,
   UpdateQuestionDto,
+  QuestionPaginationDto,
+  QuestionVersionParamsDto,
 } from './question.dto.js';
 import { CurrentUser, SessionGuard, SessionRoles } from '../auth/session.guard.js';
 import type { SessionUser } from '../auth/auth-http.js';
@@ -51,6 +53,22 @@ export class QuestionsController {
   @HttpCode(200)
   publish(@Param('id', new ParseUUIDPipe()) id: string, @Body() _input: PublishQuestionDto, @CurrentUser() user: SessionUser) {
     return this.questions.publish(id, user.id);
+  }
+
+  @Post(':id/draft')
+  @HttpCode(200)
+  openDraft(@Param('id', new ParseUUIDPipe()) id: string, @Body() _input: PublishQuestionDto, @CurrentUser() user: SessionUser) {
+    return this.questions.openDraft(id, user.id);
+  }
+
+  @Get(':id/versions')
+  listVersions(@Param('id', new ParseUUIDPipe()) id: string, @Query() query: QuestionPaginationDto, @CurrentUser() user: SessionUser) {
+    return this.questions.listVersions(id, query, user.id);
+  }
+
+  @Get(':id/versions/:versionNumber')
+  getVersion(@Param() params: QuestionVersionParamsDto, @CurrentUser() user: SessionUser) {
+    return this.questions.getVersion(params.id, params.versionNumber, user.id);
   }
 
   @Delete(':id')

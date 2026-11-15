@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { deleteQuestionFixtures } from '../helpers/questions.js';
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -59,7 +60,7 @@ describe('B05 sessions and authorization with disposable PostgreSQL', () => {
   });
   afterAll(async () => {
     if (prisma) {
-      await prisma.question.deleteMany({ where: { id: { in: questions } } });
+      await deleteQuestionFixtures(prisma, questions);
       await prisma.user.deleteMany({ where: { id: { in: users } } });
       await prisma.authSession.deleteMany({ where: { userId: null } });
       await prisma.authRateLimit.deleteMany();

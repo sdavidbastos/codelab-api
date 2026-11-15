@@ -12,6 +12,12 @@ atribuição administrativa explícita para voltar ao acesso docente. A descriç
 da ausência de autenticação abaixo registra o recorte original da Q01.
 Consulte o [contrato vigente de sessão/autoria](B05_SESSOES_AUTORIZACAO.md).
 
+**Atualização B07 (14/11/2026):** publicação agora cria snapshots numerados;
+POST `/:id/draft` permite revisar o mesmo exercício, preservando publicações
+anteriores. DELETE só remove exercícios nunca publicados. Limites com unidades
+explícitas são aceitos em criação/PATCH. O texto abaixo registra a entrega Q01;
+o contrato atual está na [B07 — exercícios e versões](B07_EXERCICIOS_VERSOES.md).
+
 ## Rotas
 
 | Método | Rota | Comportamento |

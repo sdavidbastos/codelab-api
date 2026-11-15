@@ -6,6 +6,7 @@ import {
   IsIn,
   IsInt,
   IsString,
+  IsUUID,
   Length,
   Matches,
   Max,
@@ -32,6 +33,24 @@ export class QuestionTestCaseDto {
 }
 
 class QuestionFieldsDto {
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(2)
+  cpuTimeLimitSeconds?: number;
+
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(5)
+  wallTimeLimitSeconds?: number;
+
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsInt()
+  @Min(16384)
+  @Max(128000)
+  memoryLimitKb?: number;
+
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MaxLength(2000)
@@ -97,7 +116,7 @@ export class UpdateQuestionDto extends QuestionFieldsDto {
   statement?: string;
 }
 
-export class ListQuestionsDto {
+export class QuestionPaginationDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -109,7 +128,9 @@ export class ListQuestionsDto {
   @Min(1)
   @Max(50)
   pageSize = 20;
+}
 
+export class ListQuestionsDto extends QuestionPaginationDto {
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsEnum(QuestionStatus)
   status?: QuestionStatus;
@@ -123,3 +144,14 @@ export class ListQuestionsDto {
 
 // Publication has no client-controlled fields.
 export class PublishQuestionDto {}
+
+export class QuestionVersionParamsDto {
+  @IsUUID()
+  id!: string;
+
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' && /^[1-9]\d*$/.test(value) ? Number(value) : value)
+  @IsInt()
+  @Min(1)
+  @Max(2147483647)
+  versionNumber!: number;
+}

@@ -73,6 +73,11 @@ model Question {
   publishedAt       DateTime?          @db.Timestamptz(3)
   createdAt         DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime           @updatedAt @db.Timestamptz(3)
+  cpuTimeLimitSeconds Int              @default(2)
+  wallTimeLimitSeconds Int             @default(5)
+  memoryLimitKb     Int                @default(128000)
+  latestVersionNumber Int             @default(0)
+  versions          QuestionVersion[]
   testCases         QuestionTestCase[]
   authorId          String?            @db.Uuid
   author            User?              @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
@@ -140,4 +145,39 @@ model Enrollment {
   @@unique([classroomId, studentId])
   @@index([studentId, revokedAt, classroomId])
   @@index([classroomId, revokedAt, createdAt])
+}
+
+// Published snapshots are never updated/deleted by the application.
+model QuestionVersion {
+  id                   String                    @id @default(uuid()) @db.Uuid
+  questionId           String                    @db.Uuid
+  question             Question                  @relation(fields: [questionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  number               Int
+  title                String                    @db.VarChar(160)
+  statement            String                    @db.Text
+  learningObjective    String                    @db.Text
+  inputDescription     String                    @db.Text
+  outputDescription    String                    @db.Text
+  constraints          String                    @db.Text
+  starterCode          String                    @db.Text
+  language             String                    @db.VarChar(20)
+  cpuTimeLimitSeconds  Int
+  wallTimeLimitSeconds Int
+  memoryLimitKb        Int
+  publishedAt          DateTime                  @default(now()) @db.Timestamptz(3)
+  testCases            QuestionVersionTestCase[]
+
+  @@unique([questionId, number])
+}
+
+model QuestionVersionTestCase {
+  id                String          @id @default(uuid()) @db.Uuid
+  questionVersionId String          @db.Uuid
+  questionVersion   QuestionVersion @relation(fields: [questionVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  position          Int
+  stdin             String          @db.Text
+  expectedOutput    String          @db.Text
+  explanation       String          @db.Text
+
+  @@unique([questionVersionId, position])
 }

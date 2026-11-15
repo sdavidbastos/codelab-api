@@ -1,0 +1,59 @@
+{
+  "task": "B07",
+  "date": "2026-11-14",
+  "repository": "codelab-api",
+  "prior_commits": {
+    "B06": "c383238",
+    "F02": "20f8865"
+  },
+  "verification": {
+    "fast": {
+      "passed": 232,
+      "suites": 10,
+      "new_transport_cases": 37,
+      "command": "npm run db:generate && npm run check (Node 24 Docker, network disabled)"
+    },
+    "integration": {
+      "passed": 107,
+      "suites": 7,
+      "b07_cases": 19,
+      "command": "./scripts/api test-db",
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only",
+      "judge0": "existing execution regression uses simulated HTTP executor"
+    },
+    "migration": {
+      "name": "20261114000200_question_versions",
+      "test_deploys": 2,
+      "second_deploy": "no pending migrations",
+      "legacy_backfill": "actual SQL replayed over legacy Q01/B05 fixtures in disposable database schema; verified content/case IDs, Unicode/empty output, timestamps and authorless rows; rolled back",
+      "local_development": "applied without reset or volume removal"
+    },
+    "local_read_only_checks": {
+      "GET /api/health/ready via frontend proxy": 200,
+      "GET /api/questions/:id/versions without session": 401
+    },
+    "shell_syntax": "passed",
+    "git_diff_check": "passed"
+  },
+  "covered": [
+    "bounded integer CPU/wall/memory limits and partial update consistency",
+    "complete content and public-case snapshots with independent case identities",
+    "explicit draft opening preserves published versions and in-progress edits",
+    "monotonic version numbers and repeat/concurrent publication idempotence",
+    "author-scoped history summaries/details and pagination",
+    "student/guest denial and CSRF on mutations",
+    "edit/publication and empty-battery races",
+    "rollback after version-case insert failure or final aggregate update failure",
+    "database uniqueness, execution checks and restrictive relationships",
+    "history and draft persistence across restart",
+    "legacy Q01 publication migration"
+  ],
+  "limits": [
+    "backend API only; no new exercise authoring React screen",
+    "all cases remain public until B08 visibility/comparison policy",
+    "immutability is the application API contract; no version update/delete routes",
+    "exercise limits are versioned metadata for future educational execution; E01 unchanged",
+    "no new real Judge0 run or browser test in this slice",
+    "no remote CI or publication"
+  ]
+}

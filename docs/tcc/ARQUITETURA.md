@@ -76,7 +76,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04/B05/B06 concluídas, B03 adiada, próxima B07 (exercícios e versões). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04/B05/B06/B07 concluídas, B03 adiada, próxima B08 (casos públicos/ocultos). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -111,3 +111,22 @@ serializando concorrência e sem criar filas/worker.
 A matrícula é manual, pelo e-mail de conta STUDENT existente. Não há autoinscrição,
 transferência ou exclusão de turma nesta fatia. E01/F01 permanecem prática anônima.
 B06 conclui a API, não as telas React da T08. [Contrato e verificação](B06_TURMAS_MATRICULAS.md).
+
+## Exercícios e publicação — B07
+
+Q01 foi evoluída preservando `Question` e suas rotas. O agregado mantém o editor
+DRAFT/PUBLISHED e a última numeração; `QuestionVersion`/`QuestionVersionTestCase`
+guardam snapshots independentes de conteúdo, limites CPU/parede/memória e casos
+públicos ordenados. A API não atualiza nem exclui versões publicadas. Revisar
+requer abrir explicitamente um novo rascunho; referências futuras de atividades
+apontam ao UUID da versão, nunca ao conteúdo atual do editor.
+
+Edição, abertura e publicação bloqueiam a mesma linha por autor e transacionam
+conteúdo/casos/numeração. Repetir publicação PUBLISHED é idempotente. FKs
+restritivas preservam o histórico. A migração cria versão 1 para publicações
+Q01 anteriores, preservando datas e autor nulo; rascunhos não são publicados.
+B08 ainda define casos ocultos, comparador e projeções. [Contrato B07](B07_EXERCICIOS_VERSOES.md).
+
+F02 já integra sessões, turmas e matrículas no React; formulário de exercícios
+e cadastro visual de aluno continuam pendentes. O backend mantém a autoridade
+sobre versões, propriedade e limites, sem importar fontes entre checkouts.

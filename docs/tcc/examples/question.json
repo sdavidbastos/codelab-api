@@ -8,8 +8,23 @@
   "starterCode": "a, b = map(int, input().split())\n\n# Escreva sua solução aqui.\n",
   "language": "python3",
   "testCases": [
-    { "stdin": "2 3\n", "expectedOutput": "5\n", "explanation": "Dois valores positivos." },
-    { "stdin": "-4 7\n", "expectedOutput": "3\n", "explanation": "A entrada também admite números negativos." },
-    { "stdin": "0 0\n", "expectedOutput": "0\n", "explanation": "O zero é uma entrada válida." }
-  ]
+    {
+      "stdin": "2 3\n",
+      "expectedOutput": "5\n",
+      "explanation": "Dois valores positivos."
+    },
+    {
+      "stdin": "-4 7\n",
+      "expectedOutput": "3\n",
+      "explanation": "A entrada também admite números negativos."
+    },
+    {
+      "stdin": "0 0\n",
+      "expectedOutput": "0\n",
+      "explanation": "O zero é uma entrada válida."
+    }
+  ],
+  "cpuTimeLimitSeconds": 2,
+  "wallTimeLimitSeconds": 5,
+  "memoryLimitKb": 128000
 }

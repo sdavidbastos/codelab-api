@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { deleteQuestionFixtures } from '../helpers/questions.js';
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -50,7 +51,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     session = await teacherSession(app);
   });
   afterAll(async () => {
-    if (prisma) await prisma.question.deleteMany({ where: { id: { in: ids } } });
+    if (prisma) await deleteQuestionFixtures(prisma, ids);
     if (prisma && session) await prisma.user.delete({ where: { id: session.userId } });
     await app?.close();
   });

@@ -1,131 +1,92 @@
-import {
-  BadRequestException,
-  ConflictException,
-  HttpException,
-  Injectable,
-  NotFoundException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import {
-  CreateQuestionDto,
-  ListQuestionsDto,
-  QuestionTestCaseDto,
-  UpdateQuestionDto,
-} from './question.dto.js';
+import { CreateQuestionDto, ListQuestionsDto, QuestionPaginationDto, QuestionTestCaseDto, UpdateQuestionDto } from './question.dto.js';
 
-const questionSelect = {
-  id: true,
-  title: true,
-  statement: true,
-  learningObjective: true,
-  inputDescription: true,
-  outputDescription: true,
-  constraints: true,
-  starterCode: true,
-  language: true,
-  status: true,
-  createdAt: true,
-  updatedAt: true,
-  publishedAt: true,
-  testCases: {
-    orderBy: { position: 'asc' },
-    select: { id: true, position: true, stdin: true, expectedOutput: true, explanation: true },
-  },
+const contentSelect = {
+  title: true, statement: true, learningObjective: true, inputDescription: true, outputDescription: true,
+  constraints: true, starterCode: true, language: true, cpuTimeLimitSeconds: true, wallTimeLimitSeconds: true, memoryLimitKb: true,
 } satisfies Prisma.QuestionSelect;
+const caseSelect = { id: true, position: true, stdin: true, expectedOutput: true, explanation: true } as const;
+const questionSelect = {
+  ...contentSelect, id: true, status: true, createdAt: true, updatedAt: true, publishedAt: true, latestVersionNumber: true,
+  testCases: { orderBy: { position: 'asc' }, select: caseSelect },
+} satisfies Prisma.QuestionSelect;
+const versionSelect = {
+  ...contentSelect, id: true, questionId: true, number: true, publishedAt: true,
+  testCases: { orderBy: { position: 'asc' }, select: caseSelect },
+} satisfies Prisma.QuestionVersionSelect;
 
+type Content = Prisma.QuestionGetPayload<{ select: typeof contentSelect }>;
+function publishedContent(question: Content): Content {
+  return { title: question.title, statement: question.statement, learningObjective: question.learningObjective,
+    inputDescription: question.inputDescription, outputDescription: question.outputDescription, constraints: question.constraints,
+    starterCode: question.starterCode, language: question.language, cpuTimeLimitSeconds: question.cpuTimeLimitSeconds,
+    wallTimeLimitSeconds: question.wallTimeLimitSeconds, memoryLimitKb: question.memoryLimitKb };
+}
+function validateLimits(cpu: number, wall: number): void {
+  if (wall < cpu) throw new BadRequestException('O limite de tempo de parede deve ser maior ou igual ao limite de CPU.');
+}
 function casesData(cases: QuestionTestCaseDto[]) {
   const inputs = new Set<string>();
   return cases.map((item, index) => {
-    if (inputs.has(item.stdin))
-      throw new BadRequestException('Não repita a mesma entrada em dois casos de teste.');
+    if (inputs.has(item.stdin)) throw new BadRequestException('Não repita a mesma entrada em dois casos de teste.');
     inputs.add(item.stdin);
-    return {
-      position: index + 1,
-      stdin: item.stdin,
-      expectedOutput: item.expectedOutput,
-      explanation: item.explanation ?? '',
-    };
+    return { position: index + 1, stdin: item.stdin, expectedOutput: item.expectedOutput, explanation: item.explanation ?? '' };
   });
 }
 
 @Injectable()
 export class QuestionsService {
   constructor(private readonly prisma: PrismaService) {}
-
   private async safe<T>(work: () => Promise<T>): Promise<T> {
-    try {
-      return await work();
-    } catch (error: unknown) {
+    try { return await work(); }
+    catch (error: unknown) {
       if (error instanceof HttpException) throw error;
       throw new ServiceUnavailableException('Não foi possível acessar o cadastro de questões.');
     }
   }
 
+  private async lockQuestion(tx: Prisma.TransactionClient, id: string, authorId: string) {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "Question" WHERE "id" = ${id}::uuid AND "authorId" = ${authorId}::uuid FOR UPDATE`;
+    if (!rows.length) throw new NotFoundException('Questão não encontrada.');
+    return tx.question.findUniqueOrThrow({ where: { id, authorId }, select: questionSelect });
+  }
+
   create(input: CreateQuestionDto, authorId: string) {
     return this.safe(async () => {
+      validateLimits(input.cpuTimeLimitSeconds ?? 2, input.wallTimeLimitSeconds ?? 5);
       const testCases = casesData(input.testCases ?? []);
-      return this.prisma.question.create({
-        data: {
-          authorId,
-          title: input.title,
-          statement: input.statement,
-          learningObjective: input.learningObjective,
-          inputDescription: input.inputDescription,
-          outputDescription: input.outputDescription,
-          constraints: input.constraints,
-          starterCode: input.starterCode,
-          language: 'python3',
-          status: 'DRAFT',
-          testCases: { create: testCases },
-        },
-        select: questionSelect,
-      });
+      return this.prisma.question.create({ data: {
+        authorId, title: input.title, statement: input.statement, learningObjective: input.learningObjective,
+        inputDescription: input.inputDescription, outputDescription: input.outputDescription, constraints: input.constraints,
+        starterCode: input.starterCode, language: 'python3', status: 'DRAFT',
+        cpuTimeLimitSeconds: input.cpuTimeLimitSeconds, wallTimeLimitSeconds: input.wallTimeLimitSeconds, memoryLimitKb: input.memoryLimitKb,
+        testCases: { create: testCases },
+      }, select: questionSelect });
     });
   }
 
   list(query: ListQuestionsDto, authorId: string) {
     return this.safe(async () => {
-      const where: Prisma.QuestionWhereInput = {
-        authorId,
-        status: query.status,
-        ...(query.search ? { title: { contains: query.search, mode: 'insensitive' } } : {}),
-      };
+      const where: Prisma.QuestionWhereInput = { authorId, status: query.status,
+        ...(query.search ? { title: { contains: query.search, mode: 'insensitive' } } : {}) };
       const [rows, total] = await this.prisma.$transaction([
-        this.prisma.question.findMany({
-          where,
-          skip: (query.page - 1) * query.pageSize,
-          take: query.pageSize,
-          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-          select: {
-            id: true,
-            title: true,
-            language: true,
-            status: true,
-            createdAt: true,
-            updatedAt: true,
-            publishedAt: true,
+        this.prisma.question.findMany({ where, skip: (query.page - 1) * query.pageSize, take: query.pageSize,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: {
+            id: true, title: true, language: true, status: true, createdAt: true, updatedAt: true, publishedAt: true, latestVersionNumber: true,
             _count: { select: { testCases: true } },
-          },
-        }),
+          } }),
         this.prisma.question.count({ where }),
-      ]);
-      return {
-        items: rows.map(({ _count, ...row }) => ({ ...row, testCaseCount: _count.testCases })),
-        total,
-        page: query.page,
-        pageSize: query.pageSize,
-      };
+      ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+      return { items: rows.map(({ _count, ...row }) => ({ ...row, testCaseCount: _count.testCases })), total, page: query.page, pageSize: query.pageSize };
     });
   }
 
   get(id: string, authorId: string) {
     return this.safe(async () => {
-      const question = await this.prisma.question.findUnique({
-        where: { id, authorId },
-        select: questionSelect,
-      });
+      const question = await this.prisma.question.findUnique({ where: { id, authorId }, select: questionSelect });
       if (!question) throw new NotFoundException('Questão não encontrada.');
       return question;
     });
@@ -133,37 +94,21 @@ export class QuestionsService {
 
   update(id: string, input: UpdateQuestionDto, authorId: string) {
     return this.safe(async () => {
-      if (!Object.values(input).some((value) => value !== undefined))
-        throw new BadRequestException('Informe ao menos um campo para atualizar.');
+      if (!Object.values(input).some(value => value !== undefined)) throw new BadRequestException('Informe ao menos um campo para atualizar.');
       const testCases = input.testCases === undefined ? undefined : casesData(input.testCases);
-      return this.prisma.$transaction(async (tx) => {
-        // UPDATE locks the parent before changing cases and serializes publication.
-        const changed = await tx.question.updateMany({
-          where: { id, authorId, status: 'DRAFT' },
-          data: {
-            title: input.title,
-            statement: input.statement,
-            learningObjective: input.learningObjective,
-            inputDescription: input.inputDescription,
-            outputDescription: input.outputDescription,
-            constraints: input.constraints,
-            starterCode: input.starterCode,
-            updatedAt: new Date(),
-          },
-        });
-        if (!changed.count) {
-          if (!(await tx.question.findUnique({ where: { id, authorId }, select: { id: true } })))
-            throw new NotFoundException('Questão não encontrada.');
-          throw new ConflictException(
-            'Uma questão publicada não pode ser alterada. Crie um novo rascunho.',
-          );
-        }
+      return this.prisma.$transaction(async tx => {
+        const question = await this.lockQuestion(tx, id, authorId);
+        if (question.status !== 'DRAFT') throw new ConflictException('Uma questão publicada não pode ser alterada. Abra um novo rascunho.');
+        validateLimits(input.cpuTimeLimitSeconds ?? question.cpuTimeLimitSeconds, input.wallTimeLimitSeconds ?? question.wallTimeLimitSeconds);
+        await tx.question.update({ where: { id, authorId }, data: {
+          title: input.title, statement: input.statement, learningObjective: input.learningObjective,
+          inputDescription: input.inputDescription, outputDescription: input.outputDescription, constraints: input.constraints,
+          starterCode: input.starterCode, cpuTimeLimitSeconds: input.cpuTimeLimitSeconds,
+          wallTimeLimitSeconds: input.wallTimeLimitSeconds, memoryLimitKb: input.memoryLimitKb,
+        } });
         if (testCases !== undefined) {
           await tx.questionTestCase.deleteMany({ where: { questionId: id } });
-          if (testCases.length)
-            await tx.questionTestCase.createMany({
-              data: testCases.map((item) => ({ ...item, questionId: id })),
-            });
+          if (testCases.length) await tx.questionTestCase.createMany({ data: testCases.map(item => ({ ...item, questionId: id })) });
         }
         return tx.question.findUniqueOrThrow({ where: { id, authorId }, select: questionSelect });
       });
@@ -171,33 +116,55 @@ export class QuestionsService {
   }
 
   publish(id: string, authorId: string) {
-    return this.safe(() =>
-      this.prisma.$transaction(async (tx) => {
-        const locked = await tx.question.updateMany({
-          where: { id, authorId, status: 'DRAFT' },
-          data: { updatedAt: new Date() },
-        });
-        const question = await tx.question.findUnique({ where: { id, authorId }, select: questionSelect });
-        if (!question) throw new NotFoundException('Questão não encontrada.');
-        if (!locked.count) return question; // Already published: idempotent, unchanged.
-        if (!question.testCases.length)
-          throw new ConflictException('Adicione ao menos um caso de teste antes de publicar.');
-        return tx.question.update({
-          where: { id, authorId },
-          data: { status: 'PUBLISHED', publishedAt: new Date() },
-          select: questionSelect,
-        });
-      }),
-    );
+    return this.safe(() => this.prisma.$transaction(async tx => {
+      const question = await this.lockQuestion(tx, id, authorId);
+      if (question.status === 'PUBLISHED') return question; // Retry never creates another version.
+      if (!question.testCases.length) throw new ConflictException('Adicione ao menos um caso de teste antes de publicar.');
+      if (question.latestVersionNumber === 2147483647) throw new ConflictException('Limite de versões atingido.');
+      const number = question.latestVersionNumber + 1;
+      const publishedAt = new Date();
+      await tx.questionVersion.create({ data: {
+        ...publishedContent(question), questionId: id, number, publishedAt,
+        testCases: { create: question.testCases.map(item => ({ position: item.position, stdin: item.stdin, expectedOutput: item.expectedOutput, explanation: item.explanation })) },
+      } });
+      return tx.question.update({ where: { id, authorId }, data: { status: 'PUBLISHED', publishedAt, latestVersionNumber: number }, select: questionSelect });
+    }));
+  }
+
+  openDraft(id: string, authorId: string) {
+    return this.safe(() => this.prisma.$transaction(async tx => {
+      const question = await this.lockQuestion(tx, id, authorId);
+      if (question.status === 'DRAFT') return question; // Preserve edits, including on repeated requests.
+      return tx.question.update({ where: { id, authorId }, data: { status: 'DRAFT', publishedAt: null }, select: questionSelect });
+    }));
+  }
+
+  listVersions(id: string, query: QuestionPaginationDto, authorId: string) {
+    return this.safe(() => this.prisma.$transaction(async tx => {
+      if (!await tx.question.findUnique({ where: { id, authorId }, select: { id: true } })) throw new NotFoundException('Questão não encontrada.');
+      const where = { questionId: id, question: { authorId } };
+      const items = await tx.questionVersion.findMany({ where, skip: (query.page - 1) * query.pageSize, take: query.pageSize,
+        orderBy: { number: 'desc' }, select: { id: true, questionId: true, number: true, title: true, language: true,
+          cpuTimeLimitSeconds: true, wallTimeLimitSeconds: true, memoryLimitKb: true, publishedAt: true, _count: { select: { testCases: true } } } });
+      const total = await tx.questionVersion.count({ where });
+      return { items: items.map(({ _count, ...item }) => ({ ...item, testCaseCount: _count.testCases })), total, page: query.page, pageSize: query.pageSize };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }));
+  }
+
+  getVersion(id: string, number: number, authorId: string) {
+    return this.safe(async () => {
+      const version = await this.prisma.questionVersion.findFirst({ where: { questionId: id, number, question: { authorId } }, select: versionSelect });
+      if (!version) throw new NotFoundException('Versão não encontrada.');
+      return version;
+    });
   }
 
   remove(id: string, authorId: string) {
     return this.safe(async () => {
-      const deleted = await this.prisma.question.deleteMany({ where: { id, authorId, status: 'DRAFT' } });
+      const deleted = await this.prisma.question.deleteMany({ where: { id, authorId, status: 'DRAFT', latestVersionNumber: 0 } });
       if (!deleted.count) {
-        if (!(await this.prisma.question.findUnique({ where: { id, authorId }, select: { id: true } })))
-          throw new NotFoundException('Questão não encontrada.');
-        throw new ConflictException('Uma questão publicada não pode ser excluída.');
+        if (!await this.prisma.question.findUnique({ where: { id, authorId }, select: { id: true } })) throw new NotFoundException('Questão não encontrada.');
+        throw new ConflictException('Uma questão com versões publicadas não pode ser excluída.');
       }
     });
   }
