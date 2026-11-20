@@ -58,7 +58,16 @@ enum QuestionStatus {
   PUBLISHED
 }
 
-// All cases remain public examples; authoring is scoped to the teacher.
+enum TestCaseVisibility {
+  PUBLIC
+  HIDDEN
+}
+
+enum OutputComparisonPolicy {
+  judge0_text_rstrip_v1
+}
+
+// Authoring and private cases are scoped to the teacher.
 model Question {
   id                String             @id @default(uuid()) @db.Uuid
   title             String             @db.VarChar(160)
@@ -69,6 +78,7 @@ model Question {
   constraints       String             @default("") @db.Text
   starterCode       String             @default("") @db.Text
   language          String             @default("python3") @db.VarChar(20)
+  comparisonPolicy  OutputComparisonPolicy @default(judge0_text_rstrip_v1)
   status            QuestionStatus     @default(DRAFT)
   publishedAt       DateTime?          @db.Timestamptz(3)
   createdAt         DateTime           @default(now()) @db.Timestamptz(3)
@@ -94,6 +104,7 @@ model QuestionTestCase {
   stdin          String   @db.Text
   expectedOutput String   @db.Text
   explanation    String   @default("") @db.Text
+  visibility     TestCaseVisibility @default(PUBLIC)
 
   @@unique([questionId, position])
 }
@@ -161,6 +172,7 @@ model QuestionVersion {
   constraints          String                    @db.Text
   starterCode          String                    @db.Text
   language             String                    @db.VarChar(20)
+  comparisonPolicy     OutputComparisonPolicy     @default(judge0_text_rstrip_v1)
   cpuTimeLimitSeconds  Int
   wallTimeLimitSeconds Int
   memoryLimitKb        Int
@@ -178,6 +190,7 @@ model QuestionVersionTestCase {
   stdin             String          @db.Text
   expectedOutput    String          @db.Text
   explanation       String          @db.Text
+  visibility        TestCaseVisibility @default(PUBLIC)
 
   @@unique([questionVersionId, position])
 }

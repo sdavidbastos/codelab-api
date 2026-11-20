@@ -2,12 +2,13 @@ import { BadRequestException, ConflictException, HttpException, Injectable, NotF
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { CreateQuestionDto, ListQuestionsDto, QuestionPaginationDto, QuestionTestCaseDto, UpdateQuestionDto } from './question.dto.js';
+import { studentQuestionVersion } from './question-projections.js';
 
 const contentSelect = {
   title: true, statement: true, learningObjective: true, inputDescription: true, outputDescription: true,
-  constraints: true, starterCode: true, language: true, cpuTimeLimitSeconds: true, wallTimeLimitSeconds: true, memoryLimitKb: true,
+  constraints: true, starterCode: true, language: true, comparisonPolicy: true, cpuTimeLimitSeconds: true, wallTimeLimitSeconds: true, memoryLimitKb: true,
 } satisfies Prisma.QuestionSelect;
-const caseSelect = { id: true, position: true, stdin: true, expectedOutput: true, explanation: true } as const;
+const caseSelect = { id: true, position: true, stdin: true, expectedOutput: true, explanation: true, visibility: true } as const;
 const questionSelect = {
   ...contentSelect, id: true, status: true, createdAt: true, updatedAt: true, publishedAt: true, latestVersionNumber: true,
   testCases: { orderBy: { position: 'asc' }, select: caseSelect },
@@ -21,7 +22,7 @@ type Content = Prisma.QuestionGetPayload<{ select: typeof contentSelect }>;
 function publishedContent(question: Content): Content {
   return { title: question.title, statement: question.statement, learningObjective: question.learningObjective,
     inputDescription: question.inputDescription, outputDescription: question.outputDescription, constraints: question.constraints,
-    starterCode: question.starterCode, language: question.language, cpuTimeLimitSeconds: question.cpuTimeLimitSeconds,
+    starterCode: question.starterCode, language: question.language, comparisonPolicy: question.comparisonPolicy, cpuTimeLimitSeconds: question.cpuTimeLimitSeconds,
     wallTimeLimitSeconds: question.wallTimeLimitSeconds, memoryLimitKb: question.memoryLimitKb };
 }
 function validateLimits(cpu: number, wall: number): void {
@@ -32,7 +33,7 @@ function casesData(cases: QuestionTestCaseDto[]) {
   return cases.map((item, index) => {
     if (inputs.has(item.stdin)) throw new BadRequestException('Não repita a mesma entrada em dois casos de teste.');
     inputs.add(item.stdin);
-    return { position: index + 1, stdin: item.stdin, expectedOutput: item.expectedOutput, explanation: item.explanation ?? '' };
+    return { position: index + 1, stdin: item.stdin, expectedOutput: item.expectedOutput, explanation: item.explanation ?? '', visibility: item.visibility ?? 'PUBLIC' };
   });
 }
 
@@ -61,7 +62,7 @@ export class QuestionsService {
       return this.prisma.question.create({ data: {
         authorId, title: input.title, statement: input.statement, learningObjective: input.learningObjective,
         inputDescription: input.inputDescription, outputDescription: input.outputDescription, constraints: input.constraints,
-        starterCode: input.starterCode, language: 'python3', status: 'DRAFT',
+        starterCode: input.starterCode, language: 'python3', comparisonPolicy: input.comparisonPolicy, status: 'DRAFT',
         cpuTimeLimitSeconds: input.cpuTimeLimitSeconds, wallTimeLimitSeconds: input.wallTimeLimitSeconds, memoryLimitKb: input.memoryLimitKb,
         testCases: { create: testCases },
       }, select: questionSelect });
@@ -75,7 +76,7 @@ export class QuestionsService {
       const [rows, total] = await this.prisma.$transaction([
         this.prisma.question.findMany({ where, skip: (query.page - 1) * query.pageSize, take: query.pageSize,
           orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: {
-            id: true, title: true, language: true, status: true, createdAt: true, updatedAt: true, publishedAt: true, latestVersionNumber: true,
+            id: true, title: true, language: true, comparisonPolicy: true, status: true, createdAt: true, updatedAt: true, publishedAt: true, latestVersionNumber: true,
             _count: { select: { testCases: true } },
           } }),
         this.prisma.question.count({ where }),
@@ -99,11 +100,15 @@ export class QuestionsService {
       return this.prisma.$transaction(async tx => {
         const question = await this.lockQuestion(tx, id, authorId);
         if (question.status !== 'DRAFT') throw new ConflictException('Uma questão publicada não pode ser alterada. Abra um novo rascunho.');
+        if (question.testCases.some(item => item.visibility === 'HIDDEN') && input.testCases?.some(item => item.visibility === undefined)) {
+          throw new ConflictException('Informe a visibilidade de todos os casos ao substituir uma bateria com casos ocultos.');
+        }
         validateLimits(input.cpuTimeLimitSeconds ?? question.cpuTimeLimitSeconds, input.wallTimeLimitSeconds ?? question.wallTimeLimitSeconds);
         await tx.question.update({ where: { id, authorId }, data: {
           title: input.title, statement: input.statement, learningObjective: input.learningObjective,
           inputDescription: input.inputDescription, outputDescription: input.outputDescription, constraints: input.constraints,
           starterCode: input.starterCode, cpuTimeLimitSeconds: input.cpuTimeLimitSeconds,
+          comparisonPolicy: input.comparisonPolicy,
           wallTimeLimitSeconds: input.wallTimeLimitSeconds, memoryLimitKb: input.memoryLimitKb,
         } });
         if (testCases !== undefined) {
@@ -119,13 +124,16 @@ export class QuestionsService {
     return this.safe(() => this.prisma.$transaction(async tx => {
       const question = await this.lockQuestion(tx, id, authorId);
       if (question.status === 'PUBLISHED') return question; // Retry never creates another version.
-      if (!question.testCases.length) throw new ConflictException('Adicione ao menos um caso de teste antes de publicar.');
+      if (!question.testCases.some(item => item.visibility === 'PUBLIC')) throw new ConflictException('Adicione ao menos um caso público antes de publicar.');
+      if (question.testCases.length > 20 || new Set(question.testCases.map(item => item.stdin)).size !== question.testCases.length) {
+        throw new ConflictException('A bateria deve ter até 20 casos com entradas distintas.');
+      }
       if (question.latestVersionNumber === 2147483647) throw new ConflictException('Limite de versões atingido.');
       const number = question.latestVersionNumber + 1;
       const publishedAt = new Date();
       await tx.questionVersion.create({ data: {
         ...publishedContent(question), questionId: id, number, publishedAt,
-        testCases: { create: question.testCases.map(item => ({ position: item.position, stdin: item.stdin, expectedOutput: item.expectedOutput, explanation: item.explanation })) },
+        testCases: { create: question.testCases.map(item => ({ position: item.position, stdin: item.stdin, expectedOutput: item.expectedOutput, explanation: item.explanation, visibility: item.visibility })) },
       } });
       return tx.question.update({ where: { id, authorId }, data: { status: 'PUBLISHED', publishedAt, latestVersionNumber: number }, select: questionSelect });
     }));
@@ -144,7 +152,7 @@ export class QuestionsService {
       if (!await tx.question.findUnique({ where: { id, authorId }, select: { id: true } })) throw new NotFoundException('Questão não encontrada.');
       const where = { questionId: id, question: { authorId } };
       const items = await tx.questionVersion.findMany({ where, skip: (query.page - 1) * query.pageSize, take: query.pageSize,
-        orderBy: { number: 'desc' }, select: { id: true, questionId: true, number: true, title: true, language: true,
+        orderBy: { number: 'desc' }, select: { id: true, questionId: true, number: true, title: true, language: true, comparisonPolicy: true,
           cpuTimeLimitSeconds: true, wallTimeLimitSeconds: true, memoryLimitKb: true, publishedAt: true, _count: { select: { testCases: true } } } });
       const total = await tx.questionVersion.count({ where });
       return { items: items.map(({ _count, ...item }) => ({ ...item, testCaseCount: _count.testCases })), total, page: query.page, pageSize: query.pageSize };
@@ -156,6 +164,17 @@ export class QuestionsService {
       const version = await this.prisma.questionVersion.findFirst({ where: { questionId: id, number, question: { authorId } }, select: versionSelect });
       if (!version) throw new NotFoundException('Versão não encontrada.');
       return version;
+    });
+  }
+
+  previewVersion(id: string, number: number, authorId: string) {
+    return this.safe(async () => {
+      const version = await this.prisma.questionVersion.findFirst({
+        where: { questionId: id, number, question: { authorId } },
+        select: { ...versionSelect, testCases: { where: { visibility: 'PUBLIC' }, orderBy: { position: 'asc' }, select: caseSelect } },
+      });
+      if (!version) throw new NotFoundException('Versão não encontrada.');
+      return studentQuestionVersion(version);
     });
   }
 

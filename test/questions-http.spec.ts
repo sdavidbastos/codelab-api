@@ -106,15 +106,15 @@ describe('Question transport (service simulated, no database/executor)', () => {
       expect(received).toHaveLength(0);
     },
   );
-  it('rejects hidden cases in the local MVP', async () => {
+  it('accepts hidden cases in teacher authoring after B08', async () => {
     await request(app.getHttpServer())
       .post('/api/questions')
       .send({
         ...valid,
         testCases: [{ stdin: 'secret', expectedOutput: 'secret', visibility: 'HIDDEN' }],
       })
-      .expect(400);
-    expect(received).toHaveLength(0);
+      .expect(201);
+    expect(received[0]).toMatchObject({ testCases: [{ stdin: 'secret', expectedOutput: 'secret', visibility: 'HIDDEN' }] });
   });
   it('validates PATCH fields independently and supports replacing cases with an empty draft', async () => {
     await request(app.getHttpServer())

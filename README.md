@@ -229,3 +229,19 @@ foram preservadas como versão 1, sem atribuir automaticamente os registros sem 
 [Contrato, migração e evidências B07](docs/tcc/B07_EXERCICIOS_VERSOES.md).
 A interface F02 de login/turmas está pronta em `../codelab-web`; o formulário
 React de exercícios e o cadastro visual de alunos continuam pendentes.
+
+## Casos públicos/ocultos e comparação — B08
+
+Cada caso aceita `visibility: "PUBLIC" | "HIDDEN"`; omissão em criação conserva
+PUBLIC. `comparisonPolicy` usa `judge0_text_rstrip_v1`: comparação textual
+compatível com Ruby, ignorando sufixos ASCII por linha/final, preservando espaços
+iniciais/internos e sem tolerância numérica. Política e visibilidade ficam no
+snapshot. Publicar exige ao menos um exemplo público e até 20 casos no total.
+
+GET `/api/questions/:id/versions/:versionNumber/preview` mostra a projeção sem
+casos ocultos, exclusivamente ao professor autor. Acesso do aluno depende das
+atividades B09 futuras. Atualizar uma bateria já oculta exige visibilidade
+explícita em todos os casos, evitando conversão silenciosa por clientes antigos.
+
+F04 integra seleção de visibilidade e prévia no React sobre a autoria F03. Não enviar casos ocultos para
+a prática E01. [Contrato, migração e evidências](docs/tcc/B08_CASOS_COMPARACAO.md).

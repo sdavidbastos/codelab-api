@@ -23,7 +23,7 @@ src/
   modules/health/     # liveness e readiness de banco
   modules/users/      # cadastro de aluno e credenciais
   modules/auth/       # sessões, CSRF e limitação persistida
-  modules/questions/  # autoria docente de questões e casos públicos
+  modules/questions/  # autoria, versões, casos públicos/ocultos e prévia
   modules/classrooms/ # turmas e ciclo de matrícula/revogação
   modules/executions/ # prática local: envio e consulta
   integrations/judge0/# port e adapter HTTP do executor
@@ -76,7 +76,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04/B05/B06/B07 concluídas, B03 adiada, próxima B08 (casos públicos/ocultos). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04/B05/B06/B07/B08 concluídas, B03 adiada, próxima B09 (atividades). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -125,8 +125,22 @@ Edição, abertura e publicação bloqueiam a mesma linha por autor e transacion
 conteúdo/casos/numeração. Repetir publicação PUBLISHED é idempotente. FKs
 restritivas preservam o histórico. A migração cria versão 1 para publicações
 Q01 anteriores, preservando datas e autor nulo; rascunhos não são publicados.
-B08 ainda define casos ocultos, comparador e projeções. [Contrato B07](B07_EXERCICIOS_VERSOES.md).
+B08 acrescenta casos ocultos, comparador e projeções, conforme contrato próprio. [Contrato B07](B07_EXERCICIOS_VERSOES.md).
 
-F02 já integra sessões, turmas e matrículas no React; formulário de exercícios
-e cadastro visual de aluno continuam pendentes. O backend mantém a autoridade
+F02 integra sessões, turmas e matrículas no React; F03 integra autoria B07.
+F04 integra visibilidade e prévia B08; cadastro visual de aluno continua pendente. O backend mantém a autoridade
 sobre versões, propriedade e limites, sem importar fontes entre checkouts.
+
+## Casos e política textual — B08
+
+Rascunhos e snapshots guardam PUBLIC/HIDDEN e a política `judge0_text_rstrip_v1`.
+O comparador puro reproduz a remoção de sufixos ASCII por linha/final de Ruby,
+sem comparação numérica ou normalização Unicode. Publicar exige ao menos um
+exemplo público; política e visibilidade anteriores permanecem no snapshot.
+
+A prévia de versão seleciona PUBLIC no banco e aplica uma lista explícita de
+campos no servidor, sem IDs, valores, posições ou explicações dos ocultos.
+Sua rota exige professor autor e não concede acesso ao aluno; B09 deve aplicar
+vínculo por atividade/matrícula antes de reutilizar a projeção. Nenhuma resposta
+Questions deve ser armazenada em cache. Resultados de tentativas e diagnóstico
+oculto ainda exigem projeções próprias nas B11–B13. [Contrato B08](B08_CASOS_COMPARACAO.md).

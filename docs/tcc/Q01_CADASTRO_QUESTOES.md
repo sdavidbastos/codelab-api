@@ -108,3 +108,7 @@ etapa própria de integração. O cadastro não modifica `/api/executions`.
 Evidências da verificação local estão em [Q01.json](evidencias/Q01.json).
 Não houve commit, publicação remota, coleta com participantes ou execução remota
 da CI.
+
+Atualização B08 (19/11/2026): a API agora aceita visibilidade PUBLIC/HIDDEN e
+política de comparação versionada. As restrições acima sobre casos apenas
+públicos descrevem a Q01 histórica. [Contrato atual B08](B08_CASOS_COMPARACAO.md).

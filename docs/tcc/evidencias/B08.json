@@ -1,0 +1,79 @@
+{
+  "task": "B08 — casos públicos/ocultos e comparação textual",
+  "date": "2026-11-19",
+  "repository": "codelab-api",
+  "baseCommits": {
+    "api": "a8a17bd",
+    "web": "40e397f"
+  },
+  "verification": {
+    "fast": {
+      "passed": 279,
+      "suites": 12,
+      "newCases": 47,
+      "command": "./scripts/api test",
+      "database": "simulated; network none"
+    },
+    "integration": {
+      "passed": 121,
+      "suites": 8,
+      "newB08Cases": 14,
+      "command": "./scripts/api test-db",
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only"
+    },
+    "typesAndBuild": "passed in Node 24 Docker",
+    "gitDiffCheck": "passed",
+    "bashSyntax": "passed",
+    "comparatorDifferential": {
+      "seed": 20261119,
+      "strings": 3007,
+      "normalizationsEqual": true,
+      "corpusSha256": "67d582f7aec403af07f7c073bdc41482458bdf684b099179899a54ae508507a3",
+      "rubyImage": "ruby:3.4-slim-bookworm",
+      "source": "judge0/app/jobs/isolate_job.rb#strip",
+      "judge0Executions": 0
+    },
+    "migration": {
+      "name": "20261119000100_test_case_visibility",
+      "testDeploys": 2,
+      "secondDeploy": "no pending migrations",
+      "preservation": "actual SQL replayed over B07 data in isolated test schema; IDs, timestamps and content unchanged; rollback",
+      "development": "applied without reset or volume removal"
+    },
+    "localReadOnlySmoke": {
+      "/health/ready": {
+        "status": 200,
+        "cacheControl": null
+      },
+      "/questions/90000000-0000-4000-8000-000000000001/versions/1/preview": {
+        "status": 401,
+        "cacheControl": "no-store"
+      }
+    }
+  },
+  "covered": [
+    "PUBLIC/HIDDEN persistence and explicit default policy",
+    "immutable visibility/content/comparison snapshots",
+    "at least one public example and at most 20 total cases",
+    "duplicate input rejected across visibilities",
+    "legacy client cannot silently convert hidden cases to public",
+    "owner-scoped preview with only public cases and renumbered positions",
+    "student/guest/cross-author denial",
+    "unknown/internal case fields rejected without value echo",
+    "Cache-Control no-store for question responses",
+    "full rollback after private-case failure",
+    "atomic edit/publication and persistence across restart",
+    "database enum enforcement and migration data preservation",
+    "UTF-8, CRLF, empty output, ASCII whitespace/NUL and significant Unicode whitespace"
+  ],
+  "limits": [
+    "backend only; B08 visibility controls and preview UI pending",
+    "preview remains teacher-author only until B09 activity/membership authorization",
+    "comparator is text-only and not an execution verdict",
+    "attempt result/diagnostic projections to be implemented in B11–B13",
+    "no new real Judge0 executions, participants, remote CI or deployment",
+    "B08 recorded in a local commit; no new push"
+  ],
+  "judge0Executions": 0,
+  "developmentDatabaseUsedForTests": false
+}

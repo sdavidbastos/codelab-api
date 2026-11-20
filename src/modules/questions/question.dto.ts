@@ -15,9 +15,13 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { QuestionStatus } from '../../generated/prisma/client.js';
+import { OutputComparisonPolicy, QuestionStatus, TestCaseVisibility } from '../../generated/prisma/client.js';
 
 export class QuestionTestCaseDto {
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsEnum(TestCaseVisibility)
+  visibility?: TestCaseVisibility;
+
   @IsString()
   @MaxLength(10000)
   stdin!: string;
@@ -33,6 +37,10 @@ export class QuestionTestCaseDto {
 }
 
 class QuestionFieldsDto {
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @IsEnum(OutputComparisonPolicy)
+  comparisonPolicy?: OutputComparisonPolicy;
+
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsInt()
   @Min(1)

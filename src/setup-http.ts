@@ -17,5 +17,12 @@ export function configureHttp(app: INestApplication): void {
     response.setHeader('Pragma', 'no-cache');
     next();
   });
+  // Authored exercises may contain private tests. Do not retain teacher payloads
+  // or their previews in browser/shared caches after logout or account changes.
+  app.use('/api/questions', (_request: IncomingMessage, response: ServerResponse, next: () => void) => {
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('Pragma', 'no-cache');
+    next();
+  });
   app.useGlobalPipes(createInputValidationPipe());
 }

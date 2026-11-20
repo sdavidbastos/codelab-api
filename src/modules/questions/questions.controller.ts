@@ -71,6 +71,11 @@ export class QuestionsController {
     return this.questions.getVersion(params.id, params.versionNumber, user.id);
   }
 
+  @Get(':id/versions/:versionNumber/preview')
+  previewVersion(@Param() params: QuestionVersionParamsDto, @CurrentUser() user: SessionUser) {
+    return this.questions.previewVersion(params.id, params.versionNumber, user.id);
+  }
+
   @Delete(':id')
   @HttpCode(204)
   remove(@Param('id', new ParseUUIDPipe()) id: string, @CurrentUser() user: SessionUser) {
