@@ -2,12 +2,15 @@
 
 Backend educacional do TCC em **NestJS + TypeScript**, em repositório independente do [fork Judge0](https://github.com/sdavidbastos/judge0). O Judge0 executa as soluções; esta API controlará usuários, professores, turmas, atividades e resultados. Ensino superior, Linguagem de Programação 1, com Python 3 como primeira linguagem das soluções.
 
-**Cadastro de questões:** a API Q01 já salva rascunhos, edita conteúdo/casos e
-publica questões de prática. Use o [modelo JSON para preencher](docs/tcc/examples/question.json)
-e o [guia de rotas](docs/tcc/Q01_CADASTRO_QUESTOES.md). Esta etapa foi solicitada
-somente no backend; a tela React ainda usa seus exemplos locais.
+**Exercícios e atividades:** autoria B07/B08 com versões imutáveis, casos
+públicos/ocultos e atividades B09 por turma estão disponíveis. A interface React
+F03–F05 integra esses recursos em `../codelab-web`; a prática livre mantém seus
+exemplos independentes.
 
-O MVP usa integração HTTP direta ao Judge0, sem Redis/BullMQ ou worker próprios. B01/B02/B04/B05/B06/B07 e E01 (execução de prática) estão prontas; a próxima tarefa é B08 (casos públicos/ocultos). E01 foi antecipada pelo usuário antes da autenticação; a avaliação por turma/atividade e casos ocultos permanece pendente.
+O MVP usa HTTP direto ao Judge0, sem Redis/BullMQ ou worker próprios.
+B01/B02/B04–B10 e E01 estão prontas; próxima tarefa: **B11 — tentativas e rodadas**.
+B10 completa o transporte em lote, sem acrescentar envio avaliativo público.
+Tentativas, avaliação e resultados por aluno/atividade permanecem B11–B13.
 
 ## Executar com Docker
 
@@ -227,8 +230,8 @@ a prática E01 mantém seus limites e seu contrato. Publicações Q01 anteriores
 foram preservadas como versão 1, sem atribuir automaticamente os registros sem autor.
 
 [Contrato, migração e evidências B07](docs/tcc/B07_EXERCICIOS_VERSOES.md).
-A interface F02 de login/turmas está pronta em `../codelab-web`; o formulário
-React de exercícios e o cadastro visual de alunos continuam pendentes.
+F02–F04 integram login/turmas, autoria, versões e visibilidade no React
+`../codelab-web`; cadastro visual de alunos continua pendente.
 
 ## Casos públicos/ocultos e comparação — B08
 
@@ -240,7 +243,7 @@ snapshot. Publicar exige ao menos um exemplo público e até 20 casos no total.
 
 GET `/api/questions/:id/versions/:versionNumber/preview` mostra a projeção sem
 casos ocultos, exclusivamente ao professor autor. Acesso do aluno depende das
-atividades B09 futuras. Atualizar uma bateria já oculta exige visibilidade
+atividades B09, integradas ao React pela F05. Atualizar uma bateria já oculta exige visibilidade
 explícita em todos os casos, evitando conversão silenciosa por clientes antigos.
 
 F04 integra seleção de visibilidade e prévia no React sobre a autoria F03. Não enviar casos ocultos para
@@ -260,5 +263,24 @@ Alunos com matrícula ativa consultam OPEN/CLOSED; DRAFT e recursos de outra tur
 ficam inacessíveis. Revogar matrícula retira o acesso. Versões novas do exercício
 não alteram atividades existentes. Sessão e CSRF seguem B05.
 
-Interface de atividades, envio de soluções e avaliação são etapas posteriores.
+F05 integra atividades no React. Envio de soluções e avaliação são etapas posteriores.
 [Contrato, migração e evidências B09](docs/tcc/B09_ATIVIDADES.md).
+
+
+## Adapter HTTP Judge0 — B10
+
+`Judge0Module` exporta a porta interna de metadados, envio e consulta de lotes
+com até 20 itens. Preserva aceitações/rejeições parciais, associa consultas por
+token e mantém falhas operacionais separadas dos vereditos de programa. Não há
+retry automático de POST ou nova rota pública de lote. E01 mantém seu contrato.
+
+```bash
+./scripts/test-judge0-real
+# equivalente: npm run test:judge0:real
+```
+
+Esse comando opt-in exige o Judge0 já iniciado e **cria seis execuções sintéticas
+reais**, além de verificar um item rejeitado. Não usa o PostgreSQL educacional
+ou credenciais de desenvolvimento; não faz parte dos testes normais/CI. As suítes
+normais usam motor HTTP simulado e banco descartável separadamente.
+[Contrato, configuração e evidências B10](docs/tcc/B10_ADAPTER_JUDGE0.md).

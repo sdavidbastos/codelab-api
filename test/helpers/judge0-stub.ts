@@ -12,6 +12,11 @@ export async function startJudge0Stub() {
   const state = {
     dispatch: 'success' as 'success' | 'reject' | 'disconnect' | 'missing-token' | 'server-error' | 'hang',
     languageBody: undefined as unknown,
+    versionBody: '1.13.1', versionStatus: 200,
+    batchDispatchBody: undefined as unknown, batchDispatchStatus: 201,
+    batchPollBody: undefined as unknown, batchPollStatus: 200,
+    customBatchDispatch: undefined as ((res: ServerResponse) => void) | undefined,
+    customBatchPoll: undefined as ((res: ServerResponse) => void) | undefined,
     pollBody: undefined as unknown,
     pollStatus: 200,
     posts: [] as Record<string, unknown>[],
@@ -26,6 +31,9 @@ export async function startJudge0Stub() {
     void (async () => {
       state.requests.push({ method: req.method ?? '', url: req.url ?? '',
         auth: typeof req.headers['x-auth-token'] === 'string' ? req.headers['x-auth-token'] : undefined });
+      if (req.url === '/version') {
+        res.writeHead(state.versionStatus, { 'Content-Type': 'text/plain' }); res.end(state.versionBody); return;
+      }
       if (req.url === '/languages') return json(res, 200, state.languageBody ?? [
         { id: 70, name: 'Python (2.7.17)' }, { id: 777, name: 'Python (3.12.1)' },
       ]);
@@ -35,6 +43,10 @@ export async function startJudge0Stub() {
         const body: unknown = JSON.parse(text);
         if (typeof body !== 'object' || body === null || Array.isArray(body)) return json(res, 400, {});
         state.posts.push(body as Record<string, unknown>);
+        if (req.url?.startsWith('/submissions/batch?')) {
+          if (state.customBatchDispatch) { state.customBatchDispatch(res); return; }
+          return json(res, state.batchDispatchStatus, state.batchDispatchBody ?? []);
+        }
         if (state.dispatch === 'hang') return;
         if (state.dispatch === 'disconnect') { req.socket.destroy(); return; }
         if (state.dispatch === 'reject') return json(res, 422, { error: 'private executor details' });
@@ -42,6 +54,10 @@ export async function startJudge0Stub() {
         if (state.dispatch === 'missing-token') return json(res, 201, { malformed: true });
         const token = randomUUID(); state.tokens.push(token);
         return json(res, 201, { token });
+      }
+      if (req.url?.startsWith('/submissions/batch?')) {
+        if (state.customBatchPoll) { state.customBatchPoll(res); return; }
+        return json(res, state.batchPollStatus, state.batchPollBody ?? { submissions: [] });
       }
       if (state.customPoll) { state.customPoll(res); return; }
       return json(res, state.pollStatus, state.pollBody ?? sampleResult());

@@ -39,7 +39,7 @@ infra/                # Compose próprio e stack de teste descartável
 
 PostgreSQL educacional é fonte de verdade. Prisma usa `adapter-pg`, conexão validada, pool limitado e shutdown. O papel da API é proprietário somente do banco próprio, sem superuser/criação de bancos/papéis. O usuário administrativo do PostgreSQL é exclusivo de inicialização/operação e não é passado à API.
 
-`/api/health` é liveness; `/api/health/ready` consulta o banco e retorna 503 sanitizado na falha. API continua respondendo durante indisponibilidade do banco. O Compose aguarda banco saudável e migração bem-sucedida antes da API. E01 já integra envio/consulta unitários ao Judge0 por HTTP; B10–B13 completarão o fluxo educacional.
+`/api/health` é liveness; `/api/health/ready` consulta o banco e retorna 503 sanitizado na falha. API continua respondendo durante indisponibilidade do banco. O Compose aguarda banco saudável e migração bem-sucedida antes da API. E01 integra envio/consulta unitários; B10 completa o adapter HTTP com lotes parciais. B11–B13 completarão o fluxo educacional.
 
 ## Avaliação e identidade
 
@@ -162,4 +162,22 @@ atividade; não se carrega bateria privada para o cliente filtrá-la.
 
 Envios futuros devem revalidar matrícula e OPEN no momento da aceitação,
 serializando com encerramento; esta entrega não conclui tentativas B11/B12.
-A interface React ainda precisa incorporar as atividades. [Contrato B09](B09_ATIVIDADES.md).
+F05 incorpora as atividades no React, com criação/ciclo de vida docente e leitura discente. [Contrato B09](B09_ATIVIDADES.md).
+
+
+## Transporte para avaliação — B10
+
+`Judge0Module` exporta `Judge0Port` para os consumidores por DI. Metadados usam
+`/version` textual e `/languages`; submissões unitárias e lotes usam Base64/UTF-8,
+limites seguros da versão e sandbox com rede desabilitada. E01 mantém seus padrões.
+Lotes limitados a 20 têm aceitação parcial por ID interno/posição na criação e
+consulta associada por token. Token/resultado ausente, duplicado ou inválido não
+contamina outros casos; timeout de POST mantém aceitação incerta. GET sem
+confirmação mantém o item indisponível para nova consulta, sem reenviar código.
+
+Nenhuma rota pública ou persistência educacional foi acrescentada nesta fatia.
+Tipos de resultado são internos: stdout/stderr/compilação de casos ocultos não
+podem ser expostos ao aluno. B11 deve persistir tentativa/rodada/casos; B12 deve
+enviar fora da transação e guardar tokens antes de responder, com as limitações
+de atomicidade SQL/HTTP do MVP. B13 consolida somente resultados confiáveis.
+[Contrato e evidências B10](B10_ADAPTER_JUDGE0.md).

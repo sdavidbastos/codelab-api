@@ -19,7 +19,8 @@
     "db:validate": "prisma validate",
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
-    "test:integration": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.integration.config.cjs --runInBand"
+    "test:integration": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.integration.config.cjs --runInBand",
+    "test:judge0:real": "./scripts/test-judge0-real"
   },
   "dependencies": {
     "@nestjs/common": "12.4.0",

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+codelab_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$codelab_root"
+codelab_real_network="${CODELAB_JUDGE0_NETWORK:-tcc-judge0_default}"
+if ! docker network inspect "$codelab_real_network" >/dev/null 2>&1; then
+  printf 'Start the existing Judge0 stack before this explicit real-execution check.\n' >&2
+  exit 1
+fi
+docker build --target test -t tcc-nest-api:test -f Dockerfile .
+# Only explicit executor configuration is forwarded. No educational database,
+# NODE_ENV, .local file, development account or inherited DATABASE_URL is used.
+docker run --rm --network "$codelab_real_network" \
+  -e "CODELAB_JUDGE0_REAL_URL=${CODELAB_JUDGE0_REAL_URL:-http://tcc-judge0-server-1:2358}" \
+  --env CODELAB_JUDGE0_REAL_AUTH_TOKEN --env CODELAB_JUDGE0_REAL_AUTH_HEADER \
+  tcc-nest-api:test node scripts/test-judge0-real.mjs

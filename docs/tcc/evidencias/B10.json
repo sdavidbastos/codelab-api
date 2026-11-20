@@ -1,0 +1,89 @@
+{
+  "task": "B10 — adapter HTTP Judge0 com lotes parciais",
+  "date": "2026-11-20",
+  "repository": "codelab-api",
+  "baseCommits": {
+    "api": "86ea030",
+    "web": "59c063d",
+    "judge0": "01d1638"
+  },
+  "checks": {
+    "prismaGenerateTypecheckBuildDocker": "passed",
+    "gitDiffCheck": "passed",
+    "bashAndNodeSyntax": "passed",
+    "fastTests": {
+      "passed": 389,
+      "suites": 14,
+      "newB10Tests": 74,
+      "executor": "synthetic local HTTP server; Docker network none"
+    },
+    "databaseRegression": {
+      "passed": 140,
+      "suites": 9,
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only",
+      "judge0": "simulated HTTP",
+      "migrationReplay": "passed"
+    },
+    "realJudge0": {
+      "passed": true,
+      "version": "1.13.1",
+      "pythonLanguageDiscovered": true,
+      "finalVerification": {
+        "syntheticExecutions": 6,
+        "rejectedItems": 1,
+        "batchVerdicts": [
+          3,
+          4,
+          3,
+          11,
+          5
+        ],
+        "singleVerdict": 3,
+        "educationalDatabaseUsed": false,
+        "writesRetried": false
+      },
+      "explicitVerificationRuns": 3,
+      "totalSyntheticExecutionsCreatedInSession": 16,
+      "notes": [
+        "Two earlier checks each created five executions and stopped on the verifier expecting an empty stdout string; the engine correctly returned null with status Accepted. The verifier was corrected, the adapter preserved null, and a regression test was added. No automatic POST retry occurred."
+      ],
+      "scope": "NestJS adapter → real Judge0 HTTP; no browser or educational attempts; does not prove sandbox isolation"
+    },
+    "localDockerSmoke": {
+      "apiReady": 200,
+      "web": 200,
+      "proxyReady": 200,
+      "anonymousActivity": 401,
+      "activityCacheControl": "no-store"
+    },
+    "remoteCI": "not executed; syntax checks extended for the opt-in real runner; real executions excluded from normal CI"
+  },
+  "covered": [
+    "plain-text version and Python 3 discovery without universal ID",
+    "UTF-8/Base64, canonical decoding, blank versus omitted expected output, nullable versus empty stdout",
+    "version CPU/wall/memory limits with fixed sandbox flags; E01 defaults preserved",
+    "partial batch acceptance and validation rejection, unknown items remain uncertain",
+    "creation cardinality and duplicate-token checks prevent false case association",
+    "polling correlates by token, handles reordered/missing/foreign/duplicate/malformed items independently",
+    "operational/unknown status and unavailable reads do not become accepted or wrong answers",
+    "5-second request/body timeout and 2-MiB response cap, no POST retry/fallback or internal polling",
+    "safe IDs captured before HTTP; invalid/oversized/duplicate input rejected locally",
+    "new DI module preserves existing API, PostgreSQL persistence, restart and authorization tests"
+  ],
+  "dataAndOperations": {
+    "educationalDevelopmentDataUsedForTests": false,
+    "newDatabaseMigrations": 0,
+    "executorSourceChanged": false,
+    "newPublicBatchEndpoints": 0,
+    "existingVolumesPreserved": true,
+    "localApiUpdated": true,
+    "judge0StartedForRealVerification": true
+  },
+  "limits": [
+    "B11 attempts and case persistence, B12 educational dispatch and B13 consolidation remain pending",
+    "internal output may contain hidden input; future educational projections must exclude it",
+    "SQL/HTTP atomicity and exactly-once dispatch are not promised",
+    "no queue, worker or outbox added to NestJS",
+    "F05 committed locally as 59c063d; B10 recorded in a local commit; no new push"
+  ]
+}

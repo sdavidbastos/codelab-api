@@ -18,6 +18,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run db:generate
       - run: npm run check
-      - run: bash -n scripts/api scripts/test-api-db infra/postgres/init-app.sh
+      - run: bash -n scripts/api scripts/test-api-db scripts/test-judge0-real infra/postgres/init-app.sh
+      - run: node --check scripts/test-judge0-real.mjs
       - name: Prisma integration with disposable PostgreSQL
         run: ./scripts/api test-db
