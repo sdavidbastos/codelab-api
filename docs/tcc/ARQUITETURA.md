@@ -25,6 +25,7 @@ src/
   modules/auth/       # sessões, CSRF e limitação persistida
   modules/questions/  # autoria, versões, casos públicos/ocultos e prévia
   modules/classrooms/ # turmas e ciclo de matrícula/revogação
+  modules/activities/ # distribuição de versões, estado manual e acesso por vínculo
   modules/executions/ # prática local: envio e consulta
   integrations/judge0/# port e adapter HTTP do executor
   cli/                # criação administrativa de professor
@@ -76,7 +77,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04/B05/B06/B07/B08 concluídas, B03 adiada, próxima B09 (atividades). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04/B05/B06/B07/B08/B09 concluídas, B03 adiada, próxima B10 (adapter HTTP). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -144,3 +145,21 @@ Sua rota exige professor autor e não concede acesso ao aluno; B09 deve aplicar
 vínculo por atividade/matrícula antes de reutilizar a projeção. Nenhuma resposta
 Questions deve ser armazenada em cache. Resultados de tentativas e diagnóstico
 oculto ainda exigem projeções próprias nas B11–B13. [Contrato B08](B08_CASOS_COMPARACAO.md).
+
+## Atividades por turma — B09
+
+`Activity` fixa turma e versão publicada de exercício do mesmo professor, com
+FKs restritivas e ciclo DRAFT → OPEN → CLOSED. Abertura/encerramento manuais têm
+datas do servidor e bloqueio por linha; repetição preserva as datas. CLOSED não
+reabre. O PostgreSQL valida combinações de estado/datas. Não há agendamento,
+edição/exclusão ou envio avaliativo nesta etapa.
+
+As listas e os detalhes aplicam responsabilidade docente ou matrícula ativa no
+banco. Aluno não vê DRAFT, nem em totais; OPEN/CLOSED são consultáveis enquanto
+a matrícula for válida. Detalhes de ambos os papéis usam somente o read model
+público B08. `question-selects.ts` compartilha essa seleção entre prévia e
+atividade; não se carrega bateria privada para o cliente filtrá-la.
+
+Envios futuros devem revalidar matrícula e OPEN no momento da aceitação,
+serializando com encerramento; esta entrega não conclui tentativas B11/B12.
+A interface React ainda precisa incorporar as atividades. [Contrato B09](B09_ATIVIDADES.md).

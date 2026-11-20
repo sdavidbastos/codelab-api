@@ -27,7 +27,7 @@ interface StudentVersionSource {
 }
 
 // Allowlist, never serialize a stored version wholesale. This projection is also
-// the contract for B09's future authorized activity access; it grants no access.
+// used by B09 after activity/membership authorization; it grants no access itself.
 export function studentQuestionVersion(version: StudentVersionSource) {
   return {
     id: version.id, questionId: version.questionId, number: version.number,

@@ -3,6 +3,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { CreateQuestionDto, ListQuestionsDto, QuestionPaginationDto, QuestionTestCaseDto, UpdateQuestionDto } from './question.dto.js';
 import { studentQuestionVersion } from './question-projections.js';
+import { studentVersionSelect } from './question-selects.js';
 
 const contentSelect = {
   title: true, statement: true, learningObjective: true, inputDescription: true, outputDescription: true,
@@ -171,7 +172,7 @@ export class QuestionsService {
     return this.safe(async () => {
       const version = await this.prisma.questionVersion.findFirst({
         where: { questionId: id, number, question: { authorId } },
-        select: { ...versionSelect, testCases: { where: { visibility: 'PUBLIC' }, orderBy: { position: 'asc' }, select: caseSelect } },
+        select: studentVersionSelect,
       });
       if (!version) throw new NotFoundException('Versão não encontrada.');
       return studentQuestionVersion(version);

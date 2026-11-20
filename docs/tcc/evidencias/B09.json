@@ -1,0 +1,80 @@
+{
+  "task": "B09 — atividades por turma e versão publicada",
+  "date": "2026-11-19",
+  "repository": "codelab-api",
+  "priorLocalCommits": {
+    "B08": "ddcdedf",
+    "F04": "18093bc"
+  },
+  "verification": {
+    "typesAndBuild": "passed in Node 24 Docker",
+    "fast": {
+      "passed": 315,
+      "suites": 13,
+      "newB09Cases": 36,
+      "command": "./scripts/api test",
+      "database": "simulated; tests network none"
+    },
+    "integration": {
+      "passed": 140,
+      "suites": 9,
+      "newB09Cases": 19,
+      "command": "./scripts/api test-db",
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only"
+    },
+    "migration": {
+      "name": "20261119000200_activities",
+      "testDeploys": 2,
+      "secondDeploy": "no pending migrations",
+      "legacyData": "actual B08 data retained during replay in temporary test schema; rolled back",
+      "development": "applied without reset or volume removal; schema up to date"
+    },
+    "operationalReadOnlySmoke": {
+      "http://localhost:3001/api/health/ready": {
+        "status": 200,
+        "cacheControl": null,
+        "pragma": null
+      },
+      "http://localhost:5173/api/health/ready": {
+        "status": 200,
+        "cacheControl": null,
+        "pragma": null
+      },
+      "http://localhost:3001/api/activities/a0000000-0000-4000-8000-000000000001": {
+        "status": 401,
+        "cacheControl": "no-store",
+        "pragma": "no-cache"
+      },
+      "http://localhost:3001/api/classrooms/a0000000-0000-4000-8000-000000000001/activities": {
+        "status": 401,
+        "cacheControl": "no-store",
+        "pragma": "no-cache"
+      }
+    },
+    "gitDiffCheck": "passed",
+    "bashSyntax": "passed"
+  },
+  "covered": [
+    "teacher-owned classroom and author-owned published version",
+    "DRAFT hidden from student detail/search/list totals",
+    "only active enrollment grants OPEN/CLOSED read access",
+    "revocation and reactivation reflected on new queries",
+    "public version projection without private values/IDs/counts",
+    "fixed version retained after new question publication",
+    "open/close idempotence and terminal CLOSED state",
+    "concurrent lifecycle commands and rollback after actual insert/update faults",
+    "database lifecycle checks and restrictive version/classroom foreign keys",
+    "server-side bounded search/pagination and consistent totals",
+    "session/role/CSRF and immutable/internal field rejection",
+    "persistence across app restart and sanitized connection failures"
+  ],
+  "limits": [
+    "B09 backend only; activity UI is a separate next slice",
+    "no educational submissions, grading or Judge0 execution",
+    "submission eligibility must be revalidated when B11/B12 accept attempts",
+    "no schedule, activity edit/delete or reopening CLOSED",
+    "B08/F04/B09 recorded in local commits; no new push"
+  ],
+  "developmentDatabaseUsedForTests": false,
+  "judge0Executions": 0
+}

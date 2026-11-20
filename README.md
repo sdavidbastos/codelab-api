@@ -245,3 +245,20 @@ explícita em todos os casos, evitando conversão silenciosa por clientes antigo
 
 F04 integra seleção de visibilidade e prévia no React sobre a autoria F03. Não enviar casos ocultos para
 a prática E01. [Contrato, migração e evidências](docs/tcc/B08_CASOS_COMPARACAO.md).
+
+## Atividades por turma — B09
+
+POST `/api/classrooms/:classroomId/activities` cria uma atividade com `title`,
+`description` opcional e `questionVersionId` (UUID do snapshot B07, não do editor).
+Professor precisa ser responsável pela turma e autor da versão. A atividade
+começa DRAFT; POST `/api/activities/:id/open` abre e `/:id/close` encerra, sem
+campos no corpo. Encerramento é terminal; repetições preservam as datas.
+
+GET `/api/classrooms/:classroomId/activities` lista/pagina/filtra; GET
+`/api/activities/:id` retorna os detalhes e somente os casos públicos da versão.
+Alunos com matrícula ativa consultam OPEN/CLOSED; DRAFT e recursos de outra turma
+ficam inacessíveis. Revogar matrícula retira o acesso. Versões novas do exercício
+não alteram atividades existentes. Sessão e CSRF seguem B05.
+
+Interface de atividades, envio de soluções e avaliação são etapas posteriores.
+[Contrato, migração e evidências B09](docs/tcc/B09_ATIVIDADES.md).

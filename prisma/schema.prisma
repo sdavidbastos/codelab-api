@@ -138,6 +138,7 @@ model Classroom {
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
   enrollments Enrollment[]
+  activities  Activity[]
 
   @@index([teacherId, createdAt])
 }
@@ -178,6 +179,7 @@ model QuestionVersion {
   memoryLimitKb        Int
   publishedAt          DateTime                  @default(now()) @db.Timestamptz(3)
   testCases            QuestionVersionTestCase[]
+  activities           Activity[]
 
   @@unique([questionId, number])
 }
@@ -193,4 +195,29 @@ model QuestionVersionTestCase {
   visibility        TestCaseVisibility @default(PUBLIC)
 
   @@unique([questionVersionId, position])
+}
+
+enum ActivityStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+// Immutable classroom/version binding. Opening/closing is explicit and manual.
+model Activity {
+  id                String          @id @default(uuid()) @db.Uuid
+  classroomId       String          @db.Uuid
+  classroom         Classroom       @relation(fields: [classroomId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  questionVersionId String          @db.Uuid
+  questionVersion   QuestionVersion @relation(fields: [questionVersionId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  title             String          @db.VarChar(160)
+  description       String          @default("") @db.Text
+  status            ActivityStatus  @default(DRAFT)
+  openedAt          DateTime?       @db.Timestamptz(3)
+  closedAt          DateTime?       @db.Timestamptz(3)
+  createdAt         DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @db.Timestamptz(3)
+
+  @@index([classroomId, status, createdAt, id])
+  @@index([questionVersionId])
 }
