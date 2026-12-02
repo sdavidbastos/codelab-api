@@ -7,6 +7,7 @@ import { ExecutionsModule } from './modules/executions/executions.module.js';
 import { QuestionsModule } from './modules/questions/questions.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { ClassroomsModule } from './modules/classrooms/classrooms.module.js';
+import { AttemptsModule } from './modules/attempts/attempts.module.js';
 import { ActivitiesModule } from './modules/activities/activities.module.js';
 
 @Module({
@@ -19,6 +20,7 @@ import { ActivitiesModule } from './modules/activities/activities.module.js';
     QuestionsModule,
     ClassroomsModule,
     ActivitiesModule,
+    AttemptsModule,
   ],
 })
 export class AppModule {}

@@ -26,6 +26,7 @@ model User {
   questions    Question[]
   classrooms   Classroom[]
   enrollments  Enrollment[]
+  attempts     Attempt[]
 }
 
 enum ExecutionState {
@@ -154,6 +155,9 @@ model Enrollment {
   updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
   revokedAt   DateTime? @db.Timestamptz(3)
 
+  attempts    Attempt[]
+
+  @@unique([id, classroomId, studentId])
   @@unique([classroomId, studentId])
   @@index([studentId, revokedAt, classroomId])
   @@index([classroomId, revokedAt, createdAt])
@@ -194,6 +198,9 @@ model QuestionVersionTestCase {
   explanation       String          @db.Text
   visibility        TestCaseVisibility @default(PUBLIC)
 
+  results           CaseResult[]
+
+  @@unique([id, questionVersionId])
   @@unique([questionVersionId, position])
 }
 
@@ -218,6 +225,78 @@ model Activity {
   createdAt         DateTime        @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime        @updatedAt @db.Timestamptz(3)
 
+  attempts          Attempt[]
+
+  @@unique([id, classroomId, questionVersionId])
   @@index([classroomId, status, createdAt, id])
   @@index([questionVersionId])
+}
+
+// Educational attempts are separate from anonymous CodeExecution practice.
+// Request IDs deduplicate acceptance; they never authorize executor retries.
+model Attempt {
+  id                String   @id @default(uuid()) @db.Uuid
+  activityId        String   @db.Uuid
+  classroomId       String   @db.Uuid
+  questionVersionId String   @db.Uuid
+  activity          Activity @relation(fields: [activityId, classroomId, questionVersionId], references: [id, classroomId, questionVersionId], onDelete: Restrict, onUpdate: NoAction)
+  studentId         String   @db.Uuid
+  student           User     @relation(fields: [studentId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  enrollmentId      String   @db.Uuid
+  enrollment        Enrollment @relation(fields: [enrollmentId, classroomId, studentId], references: [id, classroomId, studentId], onDelete: Restrict, onUpdate: NoAction)
+  requestId         String   @db.Uuid
+  sourceCode        String   @db.Text
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  runs              EvaluationRun[]
+
+  @@unique([studentId, activityId, requestId])
+  @@unique([id, questionVersionId])
+  @@index([activityId, studentId, createdAt, id])
+  @@index([enrollmentId, classroomId, studentId])
+}
+
+// Highest number is the current run; previous runs remain traceable.
+// Public re-evaluation/dispatch commands belong to later slices.
+model EvaluationRun {
+  id                String   @id @default(uuid()) @db.Uuid
+  attemptId         String   @db.Uuid
+  questionVersionId String   @db.Uuid
+  attempt           Attempt  @relation(fields: [attemptId, questionVersionId], references: [id, questionVersionId], onDelete: Restrict, onUpdate: NoAction)
+  number            Int
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  cases             CaseResult[]
+
+  @@unique([attemptId, number])
+  @@unique([id, questionVersionId])
+}
+
+enum CaseExecutionState {
+  PREPARED
+  DISPATCHING
+  QUEUED
+  RUNNING
+  COMPLETED
+  DISPATCH_UNCERTAIN
+  REJECTED
+  ERROR
+}
+
+// One reserved row for EVERY version case, before any HTTP call.
+// result may contain private stdout/stderr: never serialize this model.
+model CaseResult {
+  id                String   @id @default(uuid()) @db.Uuid
+  runId             String   @db.Uuid
+  questionVersionId String   @db.Uuid
+  run               EvaluationRun @relation(fields: [runId, questionVersionId], references: [id, questionVersionId], onDelete: Restrict, onUpdate: NoAction)
+  testCaseId        String   @db.Uuid
+  testCase          QuestionVersionTestCase @relation(fields: [testCaseId, questionVersionId], references: [id, questionVersionId], onDelete: Restrict, onUpdate: NoAction)
+  state             CaseExecutionState @default(PREPARED)
+  judgeToken        String?  @unique @db.Uuid
+  result            Json?
+  errorCode         String?  @db.VarChar(40)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([runId, testCaseId])
+  @@index([testCaseId, questionVersionId])
 }

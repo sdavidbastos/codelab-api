@@ -8,9 +8,9 @@ F03–F05 integra esses recursos em `../codelab-web`; a prática livre mantém s
 exemplos independentes.
 
 O MVP usa HTTP direto ao Judge0, sem Redis/BullMQ ou worker próprios.
-B01/B02/B04–B10 e E01 estão prontas; próxima tarefa: **B11 — tentativas e rodadas**.
+B01/B02/B04–B11 e E01 estão prontas; próxima tarefa: **B12 — envio e consulta diretos**.
 B10 completa o transporte em lote, sem acrescentar envio avaliativo público.
-Tentativas, avaliação e resultados por aluno/atividade permanecem B11–B13.
+B11 registra tentativas e rodadas; execução avaliativa e consolidação permanecem B12/B13.
 
 ## Executar com Docker
 
@@ -28,7 +28,7 @@ curl http://localhost:3001/api/health/ready
 - `/api/health`: HTTP 200, `{"status":"ok","service":"codelab-api"}`; liveness do processo.
 - `/api/health/ready`: HTTP 200, `{"status":"ok","database":"up"}` após consulta real; HTTP 503, `{"status":"unavailable","database":"down"}` se o banco não responde.
 
-Readiness verifica a conexão ao PostgreSQL. Cadastro de usuários, sessões e execução de prática estão disponíveis; tentativas educacionais permanecem pendentes. O frontend React está em `../codelab-web`.
+Readiness verifica a conexão ao PostgreSQL. Cadastro de usuários, sessões e execução de prática estão disponíveis; registro de tentativas está disponível; despacho e avaliação educacionais permanecem pendentes. O frontend React está em `../codelab-web`.
 
 ```bash
 ./scripts/api logs
@@ -158,7 +158,7 @@ junto de `email`/`password` no JSON. O login renova o cookie e o CSRF.
 Use o novo CSRF nas próximas mutações protegidas. Sessão HttpOnly persistida
 no PostgreSQL, expiração absoluta de oito horas por padrão e logout revogável.
 
-O React ainda não tem formulário de login. A prática anônima E01/F01 continua
+F02 já integra login e sessões no React. A prática anônima E01/F01 continua
 funcionando. Configuração, sequência de chamadas e verificação estão no
 [guia B05](docs/tcc/B05_SESSOES_AUTORIZACAO.md).
 
@@ -284,3 +284,18 @@ reais**, além de verificar um item rejeitado. Não usa o PostgreSQL educacional
 ou credenciais de desenvolvimento; não faz parte dos testes normais/CI. As suítes
 normais usam motor HTTP simulado e banco descartável separadamente.
 [Contrato, configuração e evidências B10](docs/tcc/B10_ADAPTER_JUDGE0.md).
+
+## Tentativas e rodadas — B11
+
+Aluno com matrícula ativa registra código de uma atividade OPEN por
+`POST /api/activities/:activityId/attempts`, enviando somente `requestId` (UUID
+da intenção de registro) e `sourceCode`, com sessão e CSRF. O mesmo UUID/código
+recupera a mesma tentativa, inclusive depois do encerramento; outro código com
+a mesma chave retorna 409. Novo registro em atividade encerrada retorna 409.
+
+A gravação inclui rodada 1 e todos os casos da versão, em transação. GET
+`/api/attempts/:id` permite ao aluno proprietário ativo ou professor da turma
+recuperar código e metadados das rodadas, sem tokens ou dados/resultados ocultos.
+Não há edição/exclusão, despacho, percentual ou tela React de envio nesta fatia.
+B12 ligará o registro ao adapter B10 por HTTP.
+[Contrato, migração e evidências B11](docs/tcc/B11_TENTATIVAS_RODADAS.md).

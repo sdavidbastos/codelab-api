@@ -26,6 +26,7 @@ src/
   modules/questions/  # autoria, versões, casos públicos/ocultos e prévia
   modules/classrooms/ # turmas e ciclo de matrícula/revogação
   modules/activities/ # distribuição de versões, estado manual e acesso por vínculo
+  modules/attempts/   # código imutável, rodadas e reservas de casos
   modules/executions/ # prática local: envio e consulta
   integrations/judge0/# port e adapter HTTP do executor
   cli/                # criação administrativa de professor
@@ -39,7 +40,7 @@ infra/                # Compose próprio e stack de teste descartável
 
 PostgreSQL educacional é fonte de verdade. Prisma usa `adapter-pg`, conexão validada, pool limitado e shutdown. O papel da API é proprietário somente do banco próprio, sem superuser/criação de bancos/papéis. O usuário administrativo do PostgreSQL é exclusivo de inicialização/operação e não é passado à API.
 
-`/api/health` é liveness; `/api/health/ready` consulta o banco e retorna 503 sanitizado na falha. API continua respondendo durante indisponibilidade do banco. O Compose aguarda banco saudável e migração bem-sucedida antes da API. E01 integra envio/consulta unitários; B10 completa o adapter HTTP com lotes parciais. B11–B13 completarão o fluxo educacional.
+`/api/health` é liveness; `/api/health/ready` consulta o banco e retorna 503 sanitizado na falha. API continua respondendo durante indisponibilidade do banco. O Compose aguarda banco saudável e migração bem-sucedida antes da API. E01 integra envio/consulta unitários; B10 completa o adapter HTTP com lotes parciais. B11 registra tentativas/rodadas; B12/B13 completarão envio e avaliação.
 
 ## Avaliação e identidade
 
@@ -77,7 +78,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04/B05/B06/B07/B08/B09 concluídas, B03 adiada, próxima B10 (adapter HTTP). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04–B11 concluídas, B03 adiada, próxima B12 (envio e consulta diretos). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -181,3 +182,19 @@ podem ser expostos ao aluno. B11 deve persistir tentativa/rodada/casos; B12 deve
 enviar fora da transação e guardar tokens antes de responder, com as limitações
 de atomicidade SQL/HTTP do MVP. B13 consolida somente resultados confiáveis.
 [Contrato e evidências B10](B10_ADAPTER_JUDGE0.md).
+
+## Tentativas e rodadas — B11
+
+`AttemptsModule` registra código imutável do aluno com atividade, versão e
+matrícula. POST idempotente por aluno/atividade/requestId cria tentativa,
+rodada 1 e reservas de todos os casos em transação. Locks Classroom → Activity
+serializam com revogação e encerramento; revalidação acontece após o lock.
+FKs compostas impedem associações entre versões/turmas/alunos incompatíveis.
+Triggers protegem código, identidade das rodadas/casos, token e resultados
+terminais. A rodada de maior número é a vigente; as anteriores permanecem.
+
+Consulta por ID exige aluno proprietário com matrícula ativa ou professor da
+turma e projeta apenas código/metadados. Nenhuma relação de casos ou JSON de
+resultado é selecionada para HTTP. Registro e leitura não chamam Judge0; B12
+implementará despacho/consulta fora da transação, e B13 consolidação, listas e
+feedback. [Contrato e evidências B11](B11_TENTATIVAS_RODADAS.md).

@@ -4,9 +4,9 @@ Data: 7 de novembro de 2026. Orientação do usuário: começar pelo backend e e
 
 O React fica para sua etapa própria. O backend está em `codelab-api`, com Git/lockfile/Docker/CI próprios; o executor permanece em `judge0`. A separação foi solicitada após a B01. Isso não declara concluída toda a transição de produto. Os serviços Rails existentes permanecem recuperáveis durante a substituição.
 
-**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05/B06/B07/B08/B09/B10 concluídas; ordem restante: **B11 → … → B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
+**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05/B06/B07/B08/B09/B10/B11 concluídas; ordem restante: **B12 → … → B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
 
-**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01 e B05–B10 entregues; a próxima tarefa é B11.
+**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01 e B05–B11 entregues; a próxima tarefa é B12.
 
 ## Ordem de execução
 
@@ -44,19 +44,20 @@ B14 não exige o frontend pronto nem conclui sozinha a validação de experiênc
 - [x] **B08 — concluída na API.** Casos PUBLIC/HIDDEN e política textual em snapshots; prévia sem dados ocultos, autorização por autoria, proteção de clientes legados e migração preservando o histórico. **279 testes rápidos + 121 de integração aprovados**. [Entrega e limites](B08_CASOS_COMPARACAO.md). F04 já integra os controles React de B08.
 - [x] **B09 — concluída na API.** Atividades por turma/versão publicada, DRAFT/OPEN/CLOSED manual, matrícula ativa e conteúdo público autorizado, sem tentativas/envios. **315 testes rápidos + 140 de integração aprovados**. [Contrato e evidências](B09_ATIVIDADES.md). F05 integra as atividades no React, registrada no commit frontend `59c063d`.
 - [x] **B10 — concluída.** Adapter HTTP com versão textual, descoberta Python 3, limites por versão, aceitação parcial, consulta por token, prazos e falhas sem retry de POST. **389 testes rápidos + 140 integrações de regressão + 6 execuções reais na verificação final aprovados**. [Contrato e evidências](B10_ADAPTER_JUDGE0.md). Não cria tentativas ou novas rotas públicas.
-- [ ] **B11–B15 — pendentes.** Serão detalhadas/implementadas na ordem acima, com revisão da entrega anterior.
+- [x] **B11 — concluída.** Registro idempotente de código/atividade/versão/matrícula, rodada inicial e todos os casos em transação; FKs compostas, imutabilidade e consulta por ID autorizada sem dados ocultos/tokens. **419 testes rápidos + 160 integrações aprovados**. [Contrato e evidências](B11_TENTATIVAS_RODADAS.md). Sem despacho ou consolidação.
+- [ ] **B12–B15 — pendentes.** Serão detalhadas/implementadas na ordem acima, com revisão da entrega anterior.
 
-B10 completa o transporte unitário e em lote. B11/B12 educacionais continuam
-pendentes: `CodeExecution` é prática local, sem matrícula, versão de exercício
+B10 completa o transporte unitário e em lote. B11 registra as tentativas; B12/B13
+educacionais continuam pendentes: `CodeExecution` é prática local, sem matrícula, versão de exercício
 ou rodada de bateria.
 
-**Próxima tarefa do backend: B11 — tentativas e rodadas.**
-Persistir código e versão imutáveis vinculados ao aluno/atividade, rodada e casos
-previstos, com unicidade por rodada/caso e tokens privados. A integração HTTP B10
-já está disponível por `Judge0Module`; despacho/consulta educacionais e
-consolidação permanecem B12/B13. F05 já integra criação/abertura/encerramento e
-leitura de atividades no React; cadastro visual de alunos continua pendente.
-Filas próprias permanecem adiadas.
+**Próxima tarefa do backend: B12 — envio e consulta diretos.**
+B11 já registra código e versão imutáveis vinculados ao aluno/atividade/matrícula,
+rodada inicial e casos previstos, com unicidade por rodada/caso e tokens privados.
+Usar o adapter B10 fora da transação para despachar e persistir confirmações,
+consultar tokens conhecidos e limitar polling sem reenvio cego. Consolidação e
+listas/feedback ficam na B13. F05 integra atividades no React; interface de envio
+e cadastro visual de alunos continuam pendentes. Filas próprias permanecem adiadas.
 
 ## Fluxo mínimo de avaliação planejado
 
@@ -66,7 +67,7 @@ Filas próprias permanecem adiadas.
 4. Fechar a página interrompe o polling, mas o Judge0 continua as execuções já aceitas. A atualização no banco educacional ocorre na próxima consulta; não há processamento automático em background no NestJS.
 5. Se a API cair durante o envio e a aceitação ficar incerta, registrar essa condição e permitir ação explícita do usuário; não repetir POST automaticamente. Tokens já salvos permitem consultas após reinício. Falha operacional não vira resposta errada.
 
-Esse fluxo integrado é planejamento para B11–B13, não uma funcionalidade já implementada. Filas, outbox e recuperação automática de envios ficam para evolução posterior.
+B11 entrega o registro transacional do passo 1. O fluxo integrado completo continua planejado para B12/B13. Filas, outbox e recuperação automática de envios ficam para evolução posterior.
 
 ## Base da B01
 
@@ -78,7 +79,7 @@ Esse fluxo integrado é planejamento para B11–B13, não uma funcionalidade já
 
 ## Interface antecipada — F01
 
-O usuário priorizou o MVP e solicitou a interface React depois da E01. F01 foi entregue no repositório independente `../codelab-web`, consumindo somente `/api` do NestJS: editor Python, entrada/esperado, resultado, rascunhos e retomada. Há 21 testes de UI com API simulada e um fluxo de navegador com duas execuções reais. F01 não implementa tela de login ou turmas; os backends B05/B06 foram entregues depois. B11–B15 continuam pendentes; B08/B09/B10 foram entregues depois. [Relatório local da interface](../../../codelab-web/docs/F01_INTERFACE_REACT.md).
+O usuário priorizou o MVP e solicitou a interface React depois da E01. F01 foi entregue no repositório independente `../codelab-web`, consumindo somente `/api` do NestJS: editor Python, entrada/esperado, resultado, rascunhos e retomada. Há 21 testes de UI com API simulada e um fluxo de navegador com duas execuções reais. F01 não implementa tela de login ou turmas; os backends B05/B06 foram entregues depois. B12–B15 continuam pendentes; B08–B11 foram entregues depois. [Relatório local da interface](../../../codelab-web/docs/F01_INTERFACE_REACT.md).
 
 
 ## Interface F02 antecipada

@@ -24,7 +24,7 @@ export function configureHttp(app: INestApplication): void {
     response.setHeader('Pragma', 'no-cache');
     next();
   });
-  app.use(['/api/activities', '/api/classrooms'], (_request: IncomingMessage, response: ServerResponse, next: () => void) => {
+  app.use(['/api/activities', '/api/classrooms', '/api/attempts'], (_request: IncomingMessage, response: ServerResponse, next: () => void) => {
     response.setHeader('Cache-Control', 'no-store');
     response.setHeader('Pragma', 'no-cache');
     next();

@@ -1,0 +1,70 @@
+{
+  "task": "B11 — tentativas e rodadas",
+  "date": "2026-12-02",
+  "repository": "codelab-api",
+  "baseCommits": {
+    "api": "4cc35a3",
+    "web": "59c063d"
+  },
+  "checks": {
+    "prismaGenerateTypecheckBuildDocker": "passed",
+    "fastTests": {
+      "command": "./scripts/api test",
+      "passed": 419,
+      "suites": 15,
+      "newB11Tests": 30,
+      "network": "none during tests"
+    },
+    "databaseIntegration": {
+      "command": "./scripts/api test-db",
+      "passed": 160,
+      "suites": 10,
+      "newB11Tests": 20,
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only",
+      "migrationDeployTwice": "passed; second deploy has no pending migrations",
+      "migrationReplayOverB09Data": "passed",
+      "cleanup": "temporary stack removed"
+    },
+    "gitDiffCheck": "passed",
+    "realJudge0": "not executed; B11 does not call the executor",
+    "browser": "not executed; no frontend change",
+    "remoteCI": "not executed"
+  },
+  "covered": [
+    "real session, role and CSRF guards; runtime DTO rejection of private/server-controlled fields",
+    "lossless UTF-8 source and UTF-16 length limit consistent with B10, including emoji boundary",
+    "atomic attempt, initial run and every public/hidden version case reserved before HTTP",
+    "concurrent idempotency by student/activity/request UUID including UUID case variants",
+    "changed source with the same request ID conflicts; new request ID creates a new attempt",
+    "open activity and active enrollment at acceptance; serialization with close and revocation",
+    "same attempt replay after close; revocation removes own read/replay/write access; reactivation restores history",
+    "own student or classroom teacher only; enrolled peers and other teachers denied",
+    "published version and battery preserved after exercise republication",
+    "composite foreign keys prevent cross-version cases/runs and mismatched activity/enrollment",
+    "immutable code/run/case identity and existing token; terminal results cannot be rewritten or regressed",
+    "unique run numbers, unique case per run, unique token and technical state envelopes",
+    "second-run persistence fixture demonstrates current run selection and previous-run preservation; no public re-evaluation command",
+    "hidden input echoed in stdout/stderr/compile output and all tokens remain absent from both public read projections",
+    "case insertion failure rolls back entire acceptance; real database failures return sanitized 503",
+    "attempt code/reservations survive NestJS restart without engine calls; additive migration preserves B09 records"
+  ],
+  "dataAndOperations": {
+    "newDatabaseMigrations": 1,
+    "developmentDatabaseUsedForTests": false,
+    "developmentMigrationApplied": false,
+    "localApiStartedOrUpdated": false,
+    "existingVolumesPreserved": true,
+    "judge0SourceChanged": false,
+    "frontendChanged": false,
+    "executorCallsInB11Integration": 0,
+    "remotePublished": false
+  },
+  "limits": [
+    "B11 records attempts and reads code/run metadata by ID; it does not execute educational submissions",
+    "B12 direct dispatch/polling, uncertain acceptance handling and polling limits remain pending",
+    "B13 consolidation, paginated history and case feedback remain pending",
+    "No public re-evaluation, edit or delete command; extra run tested only as persistence fixture",
+    "No queue, worker or outbox; no educational frontend submission UI in this slice",
+    "Development services were already stopped when inspected and remain stopped; apply the committed migration on the next ./scripts/api up"
+  ]
+}
