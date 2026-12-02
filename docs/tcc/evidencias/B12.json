@@ -1,0 +1,78 @@
+{
+  "task": "B12 — envio e consulta HTTP diretos de tentativas",
+  "date": "2026-12-02",
+  "repository": "codelab-api",
+  "baseCommits": {
+    "api": "86e8a2f",
+    "web": "59c063d"
+  },
+  "checks": {
+    "prismaGenerateTypecheckBuildDocker": "passed",
+    "fastTests": {
+      "command": "./scripts/api test",
+      "passed": 445,
+      "suites": 17,
+      "newB12Tests": 26,
+      "network": "none during Jest tests"
+    },
+    "databaseIntegration": {
+      "command": "./scripts/api test-db",
+      "passed": 189,
+      "suites": 11,
+      "newB12Tests": 29,
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only",
+      "judge0": "real B10 HTTP adapter against synthetic HTTP server",
+      "migrationDeployTwice": "passed; second deploy reports no pending migrations",
+      "migrationReplayOverB11Data": "passed; immutable attempt/run/case records unchanged",
+      "cleanup": "temporary stack removed"
+    },
+    "gitDiffCheck": "passed",
+    "realJudge0": "not executed in B12; B10 real-engine evidence remains historical",
+    "browser": "not executed; no frontend changes",
+    "remoteCI": "not executed"
+  },
+  "covered": [
+    "runtime DTO/UUID validation, session/role/CSRF guards and no-store on allowed/rejected responses",
+    "B11 registration and metadata reads unchanged; GET never submits code",
+    "snapshot source, every case and per-version CPU/wall/memory limits; discovered Python/runtime version persisted before HTTP",
+    "Classroom/run lock protocol, post-discovery membership revalidation, no SQL locks across HTTP",
+    "concurrent explicit dispatch commands produce a single POST; later commands never resend",
+    "immutable previously accepted code may dispatch after activity closes; new code is rejected by B11",
+    "independent partial acceptance/rejection/uncertainty; foreign token conflicts do not roll back independent confirmations",
+    "real HTTP timeout/disconnect/cardinality mismatch become uncertain without POST retry or fallback",
+    "pre-POST metadata/claim failure leaves READY; no executor POST occurred",
+    "per-token persistence failure preserves other tokens and returns sanitized 503; only unconfirmed stale cases become uncertain",
+    "stale interrupted dispatch and late original acceptance/rejection, with no new submission",
+    "persistent polling lease and minimum interval across concurrent callers/application restart; old release cannot replace a newer lease",
+    "polling unavailable/missing/reordered outcomes keep tokens/states and never transfer results",
+    "poll persistence failure retains tokens and lease; later GET resumes after expiry",
+    "conditional updates prevent terminal overwrite and RUNNING regression from delayed queued outcomes",
+    "operational unknown/internal statuses remain INCOMPLETE without artificial wrong answer or percentage",
+    "full expected-battery count required for READY/FINISHED; missing reserved cases do not shrink denominator",
+    "synthetic hidden stdin echoed in stdout/stderr/compilation remains private in both student/teacher summaries",
+    "own student/teacher policies, active membership and cross-account denial before external HTTP",
+    "actual database connection failures are sanitized; additive migration replays over B11 aggregates"
+  ],
+  "dataAndOperations": {
+    "newDatabaseMigrations": 1,
+    "developmentDatabaseUsedForTests": false,
+    "developmentMigrationApplied": false,
+    "developmentServicesStartedOrUpdated": false,
+    "existingVolumesPreserved": true,
+    "frontendChanged": false,
+    "judge0SourceChanged": false,
+    "realEngineExecutionsCreated": 0,
+    "remotePublished": false
+  },
+  "limits": [
+    "B13 scoring, case feedback and paginated student/teacher history remain pending",
+    "FINISHED means technical results persisted, including wrong answers; no percentage is returned",
+    "separate explicit registration and dispatch; frontend submission/evaluation UI remains pending",
+    "SQL and HTTP are not atomic; a lost token may be irrecoverable; a durable claim is never released for a new POST",
+    "one application POST attempt per run does not promise exactly-once execution in the engine",
+    "no worker/outbox/queue or background progress; the next GET performs educational updates",
+    "no public re-evaluation command; a fresh attempt needs an explicit new requestId while the activity is OPEN",
+    "tests use synthetic HTTP engine responses and do not prove sandbox isolation or learning outcomes",
+    "development services remain stopped; migration will apply on the next ./scripts/api up"
+  ]
+}

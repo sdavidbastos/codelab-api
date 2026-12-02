@@ -265,6 +265,7 @@ model EvaluationRun {
   number            Int
   createdAt         DateTime @default(now()) @db.Timestamptz(3)
   cases             CaseResult[]
+  transport         EvaluationRunTransport?
 
   @@unique([attemptId, number])
   @@unique([id, questionVersionId])
@@ -299,4 +300,16 @@ model CaseResult {
 
   @@unique([runId, testCaseId])
   @@index([testCaseId, questionVersionId])
+}
+
+// Mutable HTTP coordination is separate from B11's immutable run identity.
+// No job/outbox: a request owns the HTTP call and persists before responding.
+model EvaluationRunTransport {
+  runId             String        @id @db.Uuid
+  run               EvaluationRun @relation(fields: [runId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  dispatchStartedAt DateTime?     @db.Timestamptz(3)
+  languageId        Int?
+  executorVersion   String?       @db.VarChar(128)
+  nextPollAt        DateTime      @default(now()) @db.Timestamptz(3)
+  pollLeaseId       String?       @db.Uuid
 }

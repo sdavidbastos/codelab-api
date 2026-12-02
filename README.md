@@ -8,9 +8,9 @@ F03–F05 integra esses recursos em `../codelab-web`; a prática livre mantém s
 exemplos independentes.
 
 O MVP usa HTTP direto ao Judge0, sem Redis/BullMQ ou worker próprios.
-B01/B02/B04–B11 e E01 estão prontas; próxima tarefa: **B12 — envio e consulta diretos**.
+B01/B02/B04–B12 e E01 estão prontas; próxima tarefa: **B13 — consolidação e consultas**.
 B10 completa o transporte em lote, sem acrescentar envio avaliativo público.
-B11 registra tentativas e rodadas; execução avaliativa e consolidação permanecem B12/B13.
+B11 registra tentativas/rodadas e B12 despacha/consulta o executor; consolidação e feedback permanecem B13.
 
 ## Executar com Docker
 
@@ -28,7 +28,7 @@ curl http://localhost:3001/api/health/ready
 - `/api/health`: HTTP 200, `{"status":"ok","service":"codelab-api"}`; liveness do processo.
 - `/api/health/ready`: HTTP 200, `{"status":"ok","database":"up"}` após consulta real; HTTP 503, `{"status":"unavailable","database":"down"}` se o banco não responde.
 
-Readiness verifica a conexão ao PostgreSQL. Cadastro de usuários, sessões e execução de prática estão disponíveis; registro de tentativas está disponível; despacho e avaliação educacionais permanecem pendentes. O frontend React está em `../codelab-web`.
+Readiness verifica a conexão ao PostgreSQL. Cadastro de usuários, sessões e execução de prática estão disponíveis; registro, despacho e consulta de tentativas estão disponíveis; consolidação e feedback educacionais permanecem pendentes. O frontend React está em `../codelab-web`.
 
 ```bash
 ./scripts/api logs
@@ -297,5 +297,22 @@ A gravação inclui rodada 1 e todos os casos da versão, em transação. GET
 `/api/attempts/:id` permite ao aluno proprietário ativo ou professor da turma
 recuperar código e metadados das rodadas, sem tokens ou dados/resultados ocultos.
 Não há edição/exclusão, despacho, percentual ou tela React de envio nesta fatia.
-B12 ligará o registro ao adapter B10 por HTTP.
+B12 liga o registro ao adapter B10 por HTTP em operações explícitas.
 [Contrato, migração e evidências B11](docs/tcc/B11_TENTATIVAS_RODADAS.md).
+
+## Envio e consulta de tentativas — B12
+
+Depois do registro B11, aluno com matrícula ativa solicita POST
+`/api/attempts/:id/dispatch`, com corpo vazio, cookie e CSRF. A API reserva a
+rodada no banco, envia um único lote ao Judge0 e salva confirmações por caso.
+Repetição desse comando não reenvia código. GET `/api/attempts/:id/evaluation`
+consulta/persiste tokens conhecidos, com autorização do aluno proprietário ou
+professor da turma e frequência limitada por rodada no PostgreSQL.
+
+O resumo contém READY/PROCESSING/FINISHED/INCOMPLETE, `canDispatch` e
+`pollAfterMs`, sem tokens, resultados brutos, dados ocultos ou percentual.
+FINISHED significa que todos os resultados técnicos foram persistidos,
+inclusive eventuais respostas incorretas. Casos incertos/operacionais mantêm
+INCOMPLETE; nova intenção exige outra tentativa explícita, se a atividade ainda
+estiver aberta. B13 consolidará a avaliação e projetará feedback autorizado.
+[Contrato, migração e evidências B12](docs/tcc/B12_ENVIO_CONSULTA.md).

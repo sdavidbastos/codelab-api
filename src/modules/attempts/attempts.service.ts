@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, HttpException, Injectable, NotF
 import { PrismaService } from '../../database/prisma.service.js';
 import type { SessionUser } from '../auth/auth-http.js';
 import { CreateAttemptDto, validAttemptSource } from './attempt.dto.js';
+import { attemptScope } from './attempt-access.js';
 import { attemptSelect, projectAttempt } from './attempt-projections.js';
 
 @Injectable()
@@ -66,11 +67,7 @@ export class AttemptsService {
 
   get(id: string, user: SessionUser) {
     return this.safe(async () => {
-      const attempt = await this.prisma.attempt.findFirst({ where: { id,
-        ...(user.role === 'TEACHER'
-          ? { activity: { classroom: { teacherId: user.id } } }
-          : { studentId: user.id, enrollment: { revokedAt: null }, activity: { status: { in: ['OPEN', 'CLOSED'] } } }),
-      }, select: attemptSelect });
+      const attempt = await this.prisma.attempt.findFirst({ where: { id, ...attemptScope(user) }, select: attemptSelect });
       if (!attempt) throw new NotFoundException('Tentativa não encontrada.');
       return projectAttempt(attempt);
     });

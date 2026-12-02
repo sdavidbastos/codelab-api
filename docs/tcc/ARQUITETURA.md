@@ -40,7 +40,7 @@ infra/                # Compose próprio e stack de teste descartável
 
 PostgreSQL educacional é fonte de verdade. Prisma usa `adapter-pg`, conexão validada, pool limitado e shutdown. O papel da API é proprietário somente do banco próprio, sem superuser/criação de bancos/papéis. O usuário administrativo do PostgreSQL é exclusivo de inicialização/operação e não é passado à API.
 
-`/api/health` é liveness; `/api/health/ready` consulta o banco e retorna 503 sanitizado na falha. API continua respondendo durante indisponibilidade do banco. O Compose aguarda banco saudável e migração bem-sucedida antes da API. E01 integra envio/consulta unitários; B10 completa o adapter HTTP com lotes parciais. B11 registra tentativas/rodadas; B12/B13 completarão envio e avaliação.
+`/api/health` é liveness; `/api/health/ready` consulta o banco e retorna 503 sanitizado na falha. API continua respondendo durante indisponibilidade do banco. O Compose aguarda banco saudável e migração bem-sucedida antes da API. E01 integra envio/consulta unitários; B10 completa o adapter HTTP com lotes parciais. B11 registra tentativas/rodadas; B12 despacha/consulta; B13 completará consolidação e feedback.
 
 ## Avaliação e identidade
 
@@ -78,7 +78,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04–B11 concluídas, B03 adiada, próxima B12 (envio e consulta diretos). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04–B12 concluídas, B03 adiada, próxima B13 (consolidação e consultas). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -198,3 +198,19 @@ turma e projeta apenas código/metadados. Nenhuma relação de casos ou JSON de
 resultado é selecionada para HTTP. Registro e leitura não chamam Judge0; B12
 implementará despacho/consulta fora da transação, e B13 consolidação, listas e
 feedback. [Contrato e evidências B11](B11_TENTATIVAS_RODADAS.md).
+
+## Despacho e consulta educacionais — B12
+
+O registro B11 permanece separado do despacho explícito. `AttemptExecutionService`
+coordena `AttemptExecutionStore` e a porta B10. A reserva SQL bloqueia turma e
+rodada, revalida vínculo e fixa metadados antes de um único POST batch fora da
+transação. Confirmações são gravadas por caso, sem rollback dos demais tokens
+quando um deles falha. Aceitação incerta não libera novo POST da mesma rodada.
+
+`EvaluationRunTransport` separa coordenação mutável da identidade imutável B11.
+Consulta GET própria usa reserva/frequência persistidas por rodada, busca apenas
+tokens conhecidos e aplica atualizações condicionais. Tokens/resultados privados
+ficam no servidor; projeção retorna somente resumo operacional. Não há fila,
+worker, tarefa solta após resposta ou processamento sem consulta. B13 ainda deve
+consolidar e projetar feedback; registro/execução técnica não equivalem a nota.
+[Contrato, recuperação e evidências B12](B12_ENVIO_CONSULTA.md).

@@ -17,3 +17,6 @@ export class CreateAttemptDto {
   } })
   sourceCode!: string;
 }
+
+// Dispatch takes its immutable source/version from the accepted attempt.
+export class AttemptActionDto {}

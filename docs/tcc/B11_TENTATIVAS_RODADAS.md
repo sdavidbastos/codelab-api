@@ -129,3 +129,5 @@ As regras educacionais continuam definidas no domínio local e na T05.
 Próxima tarefa: **B12 — envio e consulta HTTP diretos**, utilizando os registros
 B11 e o adapter B10. A interface de envio e a avaliação completa ainda não estão
 entregues por esta fatia.
+
+Atualização posterior: [B12](B12_ENVIO_CONSULTA.md) acrescenta despacho explícito e consulta operacional, preservando as rotas de registro/metadados descritas aqui. A próxima tarefa ativa está no plano do backend.
