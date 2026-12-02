@@ -166,3 +166,5 @@ e [transações/controle de concorrência Prisma 7](https://www.prisma.io/docs/o
 
 Próxima tarefa: **B13 — consolidação e APIs de consulta**. A interface React de
 envio/avaliação continua em etapa própria.
+
+Atualização posterior: [B13](B13_CONSOLIDACAO_CONSULTAS.md) acrescenta resultados consolidados, feedback e consultas, preservando os resumos/rotas de transporte descritos aqui. Próxima tarefa ativa: B14.

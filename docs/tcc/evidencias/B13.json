@@ -1,0 +1,70 @@
+{
+  "task": "B13 — consolidação, feedback e consultas autorizadas",
+  "date": "2026-12-02",
+  "repository": "codelab-api",
+  "baseCommits": {
+    "api": "ab705a3",
+    "web": "59c063d"
+  },
+  "checks": {
+    "prismaGenerateTypecheckBuildDocker": "passed",
+    "fastTests": {
+      "command": "./scripts/api test",
+      "passed": 513,
+      "suites": 19,
+      "newB13Tests": 68,
+      "network": "none during Jest"
+    },
+    "databaseIntegration": {
+      "command": "./scripts/api test-db",
+      "passed": 212,
+      "suites": 12,
+      "newB13Tests": 23,
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only",
+      "migrationDeployTwice": "passed; no pending migrations on second deployment",
+      "cleanup": "temporary stack removed"
+    },
+    "b12ToB13Flow": "passed with real adapter/HTTP and simulated Judge0 server; B13 reads do not perform external HTTP",
+    "gitDiffCheck": "passed",
+    "realJudge0": "not executed in this slice; historical B10 evidence is separate",
+    "browser": "not executed; no frontend change",
+    "remoteCI": "not executed"
+  },
+  "covered": [
+    "pure deterministic expected-case consolidation, equal weights, exact p/n counts and rounded final percentage only after complete known outcomes",
+    "T05 priority operational > processing > program error > time > wrong answer > all accepted; no artificial memory category or score",
+    "missing/empty/duplicate/foreign manifests and malformed/unknown terminal verdicts remain incomplete without reducing denominator",
+    "stale interrupted dispatch classified operational at explicit observation time without mutating technical state",
+    "T05 N=8/S=6/C=4/P=1/F=1/A=2 example and zero-denominator no-data behavior",
+    "public-case feedback selected in SQL, gapless public positions, bounded allowlist output and no arbitrary engine JSON/tokens",
+    "hidden stdin echoed in stdout/stderr/compilation stays private to students; responsible teacher also needs authorship for private feedback",
+    "scoped own history and teacher classroom/activity/student/attempt filters, validation, pagination and no-store",
+    "latest recorded attempt and latest run are default, previous results retained by explicit run number; no silent best-attempt substitution",
+    "active current roster, no-submission rows, acceptance window capped at closing and independent indicator denominators under category/pagination filtering",
+    "revocation/reactivation, unauthorized peers/teachers, cross-class filtering and actual database failures",
+    "published version/results preserved after republication and NestJS restart",
+    "post-lock acceptance timestamp verified with a genuinely blocked request and opening boundary changed before release",
+    "real B12 HTTP adapter persists results which B13 consolidates without extra engine HTTP"
+  ],
+  "dataAndOperations": {
+    "newDatabaseMigrations": 0,
+    "dependencyChanges": false,
+    "developmentDatabaseUsedForTests": false,
+    "developmentServicesStartedOrUpdated": false,
+    "existingVolumesPreserved": true,
+    "frontendChanged": false,
+    "judge0SourceChanged": false,
+    "realEngineExecutionsCreated": 0,
+    "remotePublished": false
+  },
+  "limits": [
+    "consolidation is derived on snapshot reads; no redundant stored score/cache or background worker",
+    "progress uses currently active enrollments at observation; student filter narrows universe, category/page filters affect rows only",
+    "results reflect current persisted outcomes; arbitrary historical outcome reconstruction is not provided",
+    "teacher progress aggregates minimal metadata for its current roster before paginating; cost depends on class size",
+    "aggregate case counts include the whole battery for p/n; individual hidden values/IDs/positions remain absent from student feedback",
+    "a second run is created only as a persistence fixture; no public re-evaluation command or frontend evaluation UI added",
+    "B14 public contract/integrated backend verification and B15 operations/CI remain pending",
+    "synthetic tests do not prove sandbox isolation, learning, authorship or official grading"
+  ]
+}

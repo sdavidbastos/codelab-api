@@ -8,9 +8,9 @@ F03–F05 integra esses recursos em `../codelab-web`; a prática livre mantém s
 exemplos independentes.
 
 O MVP usa HTTP direto ao Judge0, sem Redis/BullMQ ou worker próprios.
-B01/B02/B04–B12 e E01 estão prontas; próxima tarefa: **B13 — consolidação e consultas**.
+B01/B02/B04–B13 e E01 estão prontas; próxima tarefa: **B14 — contrato público e integração**.
 B10 completa o transporte em lote, sem acrescentar envio avaliativo público.
-B11 registra tentativas/rodadas e B12 despacha/consulta o executor; consolidação e feedback permanecem B13.
+B11 registra tentativas/rodadas, B12 despacha/consulta e B13 consolida resultados, feedback e acompanhamento autorizado.
 
 ## Executar com Docker
 
@@ -28,7 +28,7 @@ curl http://localhost:3001/api/health/ready
 - `/api/health`: HTTP 200, `{"status":"ok","service":"codelab-api"}`; liveness do processo.
 - `/api/health/ready`: HTTP 200, `{"status":"ok","database":"up"}` após consulta real; HTTP 503, `{"status":"unavailable","database":"down"}` se o banco não responde.
 
-Readiness verifica a conexão ao PostgreSQL. Cadastro de usuários, sessões e execução de prática estão disponíveis; registro, despacho e consulta de tentativas estão disponíveis; consolidação e feedback educacionais permanecem pendentes. O frontend React está em `../codelab-web`.
+Readiness verifica a conexão ao PostgreSQL. Cadastro de usuários, sessões e execução de prática estão disponíveis; registro, despacho, consulta, consolidação e feedback de tentativas estão disponíveis na API; a interface educacional de envio/avaliação permanece pendente. O frontend React está em `../codelab-web`.
 
 ```bash
 ./scripts/api logs
@@ -316,3 +316,21 @@ inclusive eventuais respostas incorretas. Casos incertos/operacionais mantêm
 INCOMPLETE; nova intenção exige outra tentativa explícita, se a atividade ainda
 estiver aberta. B13 consolidará a avaliação e projetará feedback autorizado.
 [Contrato, migração e evidências B12](docs/tcc/B12_ENVIO_CONSULTA.md).
+
+## Resultados, histórico e acompanhamento — B13
+
+GET `/api/attempts/:id/results` recupera código, rodada atual, consolidação e
+feedback da tentativa própria ou da turma docente autorizada. Uma rodada
+anterior é consultável em `/:id/runs/:runNumber/results`. Percentual final só
+existe com todos os casos previstos conhecidos e sem falha operacional; caso
+contrário é null. Alunos recebem apenas feedback público, com contagens totais
+p/n; o responsável que também é autor pode revisar os casos ocultos. Tokens
+nunca são retornados.
+
+GET `/api/activities/:id/attempts` lista o histórico próprio paginado. Professores
+usam GET `/api/classrooms/:id/attempts`, com activityId/studentId/attemptId, e
+GET `/api/activities/:id/progress` para a última tentativa elegível de cada aluno
+ativo, incluindo quem não enviou. Os indicadores declaram universo, janela e
+denominadores; paginação/filtro de categoria não mudam esses denominadores.
+São consultas do estado persistido, sem enviar/consultar código no Judge0.
+[Contrato, critérios e evidências B13](docs/tcc/B13_CONSOLIDACAO_CONSULTAS.md).

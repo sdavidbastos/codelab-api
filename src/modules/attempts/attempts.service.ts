@@ -39,7 +39,7 @@ export class AttemptsService {
       // Closing B09 locks this same activity, without ever waiting on Classroom.
       await tx.$queryRaw`SELECT "id" FROM "Activity" WHERE "id" = ${activityId}::uuid FOR UPDATE`;
       const activity = await tx.activity.findUniqueOrThrow({ where: { id: activityId },
-        select: { status: true, questionVersionId: true } });
+        select: { status: true, openedAt: true, questionVersionId: true } });
       if (activity.status === 'DRAFT') throw new NotFoundException('Atividade não encontrada.');
       const existing = await tx.attempt.findUnique({
         where: { studentId_activityId_requestId: { studentId, activityId, requestId: input.requestId } }, select: attemptSelect,
@@ -57,6 +57,9 @@ export class AttemptsService {
       const attempt = await tx.attempt.create({ data: {
         activityId, classroomId, questionVersionId: activity.questionVersionId, studentId, enrollmentId: enrollment.id,
         requestId: input.requestId, sourceCode: input.sourceCode,
+        // PostgreSQL now() is the transaction START, possibly before waiting for
+        // opening/enrollment locks. Record actual acceptance after validation.
+        createdAt: new Date(Math.max(Date.now(), activity.openedAt?.getTime() ?? 0)),
         runs: { create: { number: 1,
           cases: { create: testCases.map(testCase => ({ testCaseId: testCase.id, state: 'PREPARED' })) },
         } },

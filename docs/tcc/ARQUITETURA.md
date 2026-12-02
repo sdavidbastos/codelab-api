@@ -40,7 +40,7 @@ infra/                # Compose próprio e stack de teste descartável
 
 PostgreSQL educacional é fonte de verdade. Prisma usa `adapter-pg`, conexão validada, pool limitado e shutdown. O papel da API é proprietário somente do banco próprio, sem superuser/criação de bancos/papéis. O usuário administrativo do PostgreSQL é exclusivo de inicialização/operação e não é passado à API.
 
-`/api/health` é liveness; `/api/health/ready` consulta o banco e retorna 503 sanitizado na falha. API continua respondendo durante indisponibilidade do banco. O Compose aguarda banco saudável e migração bem-sucedida antes da API. E01 integra envio/consulta unitários; B10 completa o adapter HTTP com lotes parciais. B11 registra tentativas/rodadas; B12 despacha/consulta; B13 completará consolidação e feedback.
+`/api/health` é liveness; `/api/health/ready` consulta o banco e retorna 503 sanitizado na falha. API continua respondendo durante indisponibilidade do banco. O Compose aguarda banco saudável e migração bem-sucedida antes da API. E01 integra envio/consulta unitários; B10 completa o adapter HTTP com lotes parciais. B11 registra tentativas/rodadas; B12 despacha/consulta; B13 consolida e projeta resultados/histórico/progresso.
 
 ## Avaliação e identidade
 
@@ -78,7 +78,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04–B12 concluídas, B03 adiada, próxima B13 (consolidação e consultas). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04–B13 concluídas, B03 adiada, próxima B14 (contrato e integração). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -214,3 +214,22 @@ ficam no servidor; projeção retorna somente resumo operacional. Não há fila,
 worker, tarefa solta após resposta ou processamento sem consulta. B13 ainda deve
 consolidar e projetar feedback; registro/execução técnica não equivalem a nota.
 [Contrato, recuperação e evidências B12](B12_ENVIO_CONSULTA.md).
+
+## Consolidação e acompanhamento — B13
+
+`AttemptResultsService` lê snapshots RepeatableRead; o domínio puro consolida o
+manifesto da versão e vereditos conhecidos sem diminuir denominadores. Percentual
+final só existe para baterias completas sem falhas operacionais. Não se mantém
+cache/tabela redundante de nota; a leitura é idempotente, sem worker ou HTTP.
+
+Resumos SQL extraem somente ID de veredito do JSON privado. Feedback seleciona
+PUBLIC no banco para o aluno; valores ocultos exigem professor responsável e
+autoria. Mappers enumeram campos e nunca retornam token/serializer bruto.
+Históricos próprios/docentes paginam sob escopo; progresso usa matrículas
+atualmente ativas e a última tentativa elegível/maior rodada, com janela e
+indicadores T05 explícitos. Não há ranking, melhor tentativa implícita ou
+reconstrução de estados históricos arbitrários.
+
+B11 grava o instante de aceitação após a validação sob bloqueio, preservando a
+janela mesmo se a transação tiver começado antes de esperar. Não há migração
+nova. [Contrato e evidências B13](B13_CONSOLIDACAO_CONSULTAS.md).
