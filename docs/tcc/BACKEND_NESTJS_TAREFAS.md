@@ -86,9 +86,10 @@ fatia por vez:
 Com R1–R3 concluídas, a B15 fechou a lista (revisão da R3 incluída).
 
 **Próxima tarefa do backend: nenhuma na lista B** (B03 continua adiada). O
-usuário decide a próxima etapa. A F06 entregou no `codelab-web` o envio e a
-avaliação do aluno. Para a T21 faltam a tela de acompanhamento do professor e a
-validação do fluxo completo pela interface. Também aguardam decisão do usuário:
+usuário decide a próxima etapa. A F06 e a F07 entregaram no `codelab-web` o
+envio e a avaliação do aluno e o acompanhamento do professor. Todas as telas do
+caminho da T21 existem; falta a validação do fluxo completo pela interface.
+Também aguardam decisão do usuário:
 o prazo de retenção da prática (`CodeExecution`) e a retirada formal do Rails,
 esta só depois da T21. Não declarar validação de experiência/T21 apenas pelo
 contrato ou pelos testes da API.
@@ -101,7 +102,7 @@ contrato ou pelos testes da API.
 4. Fechar a página interrompe o polling, mas o Judge0 continua as execuções já aceitas. Desde a R2, o reconciliador em processo (`EVALUATION_RECONCILER_MS`) consulta as rodadas pendentes com a mesma reserva da consulta do aluno e grava os resultados; ele nunca despacha nem repete POST.
 5. Se a API cair durante o envio e a aceitação ficar incerta, registrar essa condição e permitir ação explícita do usuário; não repetir POST automaticamente. Tokens já salvos permitem consultas após reinício. Falha operacional não vira resposta errada.
 
-B11–B13 entregam registro, transporte, consolidação e consultas no backend; B14 validou o fluxo integrado por HTTP com o motor real; a F06 integra o envio e o resultado do aluno no React, e o acompanhamento do professor ainda não tem tela. Filas, outbox e recuperação automática de envios ficam para evolução posterior.
+B11–B13 entregam registro, transporte, consolidação e consultas no backend; B14 validou o fluxo integrado por HTTP com o motor real; a F06 integra o envio e o resultado do aluno no React, e a F07, o acompanhamento do professor. Filas, outbox e recuperação automática de envios ficam para evolução posterior.
 
 ## Base da B01
 
@@ -150,3 +151,16 @@ F06 integra as rotas B11–B13 à página da atividade:
 São 100 testes simulados e um fluxo real com API/PostgreSQL descartáveis e o
 Judge0 ativo (seis execuções sintéticas). [Guia local](../../../codelab-web/docs/F06_ENVIO_AVALIACAO.md).
 Ainda não inclui a tela de acompanhamento do professor; a T21 continua pendente.
+
+## Interface F07
+
+F07 integra as consultas docentes B13/R2 à página da atividade:
+- indicadores e distribuição por situação;
+- um aluno por linha, com filtro e paginação que não mudam os denominadores;
+- histórico de envios de cada aluno;
+- resultado com código e, só para o autor do exercício, os casos ocultos.
+
+Só consulta (GET), sem polling nem POST. São 109 testes simulados, e o fluxo
+real da F06 agora termina com o professor acompanhando pela interface.
+[Guia local](../../../codelab-web/docs/F07_ACOMPANHAMENTO.md). Todas as telas do
+caminho da T21 existem; a validação da T21 continua pendente.
