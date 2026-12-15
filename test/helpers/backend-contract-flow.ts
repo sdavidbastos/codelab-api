@@ -355,6 +355,19 @@ export async function backendContractFlow(options: {
     practiceResult.state === 'COMPLETED' && body(body(practiceResult.result).status).id === 3,
     'owned practice independent from attempts',
   );
+  // U01: a wrong current password is 403 and keeps the session; a change ends
+  // the account's other sessions and rotates this one (send() adopts it).
+  const changedPassword = password + '-changed';
+  const studentElsewhere = await login({ email, password });
+  const mismatch = await send('changePassword', 403, student, {
+    body: { currentPassword: 'wrong-' + password, newPassword: changedPassword },
+  });
+  check(mismatch.error === 'CURRENT_PASSWORD_MISMATCH', 'password mismatch code');
+  await send('changePassword', 200, student, {
+    body: { currentPassword: password, newPassword: changedPassword },
+  });
+  await send('getSession', 401, studentElsewhere);
+  await send('getSession', 200, student);
   await send('logout', 204, student);
   await send('getSession', 401, student);
   return {

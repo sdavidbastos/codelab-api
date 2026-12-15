@@ -1,6 +1,6 @@
 // Public wire contracts, deliberately independent from Prisma/internal models.
 // Generated JSON/types are checked against this source and real HTTP responses.
-export const CONTRACT_VERSION = '0.3.0';
+export const CONTRACT_VERSION = '0.4.0';
 type Schema = Record<string, unknown>;
 const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
 const str = (maxLength?: number): Schema => ({ type: 'string', ...(maxLength === undefined ? {} : { maxLength }) });
@@ -45,6 +45,7 @@ const schemas: Record<string, Schema> = {
   Session: object({ user: nullable(ref('SessionUser')), csrfToken: { type:'string',pattern:'^[a-f0-9]{64}$' }, expiresAt: date }),
   RegisterStudent: object({ name: { type:'string',minLength:2,maxLength:120 }, email: { type:'string',format:'email',maxLength:254 }, password: { type:'string',minLength:12,maxLength:128,writeOnly:true } }),
   Login: object({ email: { type:'string',format:'email',maxLength:254 }, password: { type:'string',minLength:1,maxLength:128,writeOnly:true } }),
+  ChangePassword: object({ currentPassword: { type:'string',minLength:1,maxLength:128,writeOnly:true }, newPassword: { type:'string',minLength:12,maxLength:128,writeOnly:true,description:'At least one non-blank character; must differ from currentPassword.' } }),
   EmptyAction: object({}),
   ClassroomInput: object({ name: { type:'string',minLength:3,maxLength:120 }, description: str(2000) }, ['name']),
   ClassroomUpdate: { ...object({ name: { type:'string',minLength:3,maxLength:120 }, description: str(2000) }, []), minProperties: 1 },
@@ -123,6 +124,7 @@ route('post','/users','registerStudent','User',201,{public:true,input:'RegisterS
 route('get','/auth/csrf','bootstrapSession','Session',200,{public:true,description:'Bootstrap or reuse session; sets HttpOnly SameSite=Lax cookie (Secure configurable), Path=/api. user may be null; use csrfToken for login. Only issuing a new session counts toward the per-address limit.'});
 route('post','/auth/login','login','Session',200,{input:'Login',description:'Requires bootstrapped cookie and CSRF. Successful login rotates cookie and CSRF; use new values for subsequent requests.'});
 route('get','/auth/me','getSession','Session');
+route('post','/auth/password','changePassword','Session',200,{input:'ChangePassword',description:'Signed-in account only. 403 with error CURRENT_PASSWORD_MISMATCH when currentPassword does not match (never 401, which means no session; other 403s are CSRF/origin refusals); 400 when newPassword is invalid or equal to it; 409 when another session changed the password first. 5 attempts per account in 15 minutes, right or wrong. Success ends every session of the account and rotates this one: use the new cookie and csrfToken.'});
 route('post','/auth/logout','logout',null,204,{description:'Revokes the session and clears its cookie.'});
 route('post','/classrooms','createClassroom','Classroom',201,{roles:['TEACHER'],input:'ClassroomInput'});
 route('get','/classrooms','listClassrooms','Classrooms',200,{roles:['TEACHER','STUDENT'],parameters:[...pagination,search]});

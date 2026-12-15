@@ -1,4 +1,6 @@
 import {
+  BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   Injectable,
@@ -15,6 +17,7 @@ import {
   type RateRule,
 } from '../rate-limit/rate-limit.service.js';
 import { PasswordService } from '../users/password.service.js';
+import { ChangePasswordDto } from './change-password.dto.js';
 import { LoginDto } from './login.dto.js';
 import {
   clientAddress,
@@ -28,12 +31,16 @@ const userSelect = { id: true, name: true, email: true, role: true } as const;
 // A valid fixed-cost hash ensures unknown accounts still perform scrypt.
 const DUMMY_HASH = `scrypt$131072$8$1$${'0'.repeat(32)}$${'0'.repeat(128)}`;
 export const LOGIN_WINDOW_MS = RATE_WINDOW_MS;
+export const CURRENT_PASSWORD_MISMATCH = 'CURRENT_PASSWORD_MISMATCH';
 // Per-address limits are sized for a class of ~40 behind one school NAT; the
 // per-account limit is what stops password guessing.
 export const AUTH_LIMITS = {
   newSession: { kind: 'bootstrap-ip', maximum: 200, windowMs: RATE_WINDOW_MS },
   loginAddress: { kind: 'login-ip', maximum: 100, windowMs: RATE_WINDOW_MS },
   loginAccount: { kind: 'login-email', maximum: 5, windowMs: RATE_WINDOW_MS },
+  // Each check costs a scrypt derivation; a stolen session must not become an unlimited
+  // oracle for the current password. Counted per account, across its sessions.
+  passwordAccount: { kind: 'password-user', maximum: 5, windowMs: RATE_WINDOW_MS },
 } satisfies Record<string, RateRule>;
 
 @Injectable()
@@ -133,6 +140,53 @@ export class AuthService {
         });
       });
       return { token, tokenHash: tokenHash(token), expiresAt, user: publicUser };
+    });
+  }
+
+  // Proves the current password, stores the new hash and ends every session of the account;
+  // the calling browser gets a fresh session (new cookie and CSRF), like a login.
+  changePassword(input: ChangePasswordDto, current: SessionContext): Promise<SessionContext> {
+    return this.safe(async () => {
+      const user = current.user;
+      if (!user) throw new UnauthorizedException('Autenticação necessária.');
+      const now = new Date();
+      await this.limits.consume(AUTH_LIMITS.passwordAccount, user.id, now);
+      if (input.newPassword === input.currentPassword)
+        throw new BadRequestException('A nova senha deve ser diferente da atual.');
+      const stored = await this.prisma.user.findUnique({
+        where: { id: user.id },
+        select: { passwordHash: true },
+      });
+      // A code tells this 403 apart from a CSRF/origin refusal on the same route.
+      if (!stored || !(await this.passwords.verify(input.currentPassword, stored.passwordHash)))
+        throw new ForbiddenException({
+          statusCode: 403,
+          message: 'Senha atual incorreta.',
+          error: CURRENT_PASSWORD_MISMATCH,
+        });
+      const passwordHash = await this.passwords.hash(input.newPassword);
+      const token = randomBytes(32).toString('hex');
+      const expiresAt = new Date(
+        now.getTime() + this.config.getOrThrow<number>('SESSION_TTL_SECONDS') * 1000,
+      );
+      await this.prisma.$transaction(async (tx) => {
+        // The user row is locked first, so concurrent changes serialize without deadlock;
+        // compare-and-set on the verified hash lets only one of them win.
+        const changed = await tx.user.updateMany({
+          where: { id: user.id, passwordHash: stored.passwordHash },
+          data: { passwordHash },
+        });
+        if (!changed.count) throw new ConflictException('A senha foi alterada em outra sessão.');
+        const consumed = await tx.authSession.deleteMany({
+          where: { tokenHash: current.tokenHash, userId: user.id, expiresAt: { gt: new Date() } },
+        });
+        if (!consumed.count) throw new UnauthorizedException('Sessão expirada.');
+        await tx.authSession.deleteMany({ where: { userId: user.id } });
+        await tx.authSession.create({
+          data: { tokenHash: tokenHash(token), userId: user.id, expiresAt },
+        });
+      });
+      return { token, tokenHash: tokenHash(token), expiresAt, user };
     });
   }
 

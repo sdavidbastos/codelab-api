@@ -54,6 +54,7 @@ B14 não exige o frontend pronto nem conclui sozinha a validação de experiênc
 - [x] **Exercícios padrão — concluídos (pedido do usuário, fora da sequência).** Seis exercícios introdutórios publicados para todo professor, idempotente por `Question.starterKey`, entregues por `./scripts/api up`/`create-teacher`/`starter-questions`. **578 testes rápidos + 231 integrações**; migração `20261215000200_starter_questions`. [Detalhes](../../README.md#exercícios-padrão).
 - [x] **R2 — concluída.** Categoria `NOT_DISPATCHED` e progresso pela última tentativa despachada (contrato 0.3.0), turma/atividade em `FOR SHARE` com lock por aluno, conflito de unicidade como replay e reconciliador em processo (`EVALUATION_RECONCILER_MS`). Carga com 40 e 80 alunos sem 5xx. **596 testes rápidos + 236 integrações + fluxo real 41/41**; sem migração nova. [Entrega e evidências](R2_PROGRESSO_CONCORRENCIA.md).
 - [x] **R3 — concluída.** ESLint (correção) e Prettier (configuração do web) com todo o código formatado e checados em `./scripts/api test`/CI; `compareTextOutput` removida; máquina de estados de `CaseResult` em `case-state.ts`, conferida contra o trigger; status do backend só neste arquivo. **579 testes rápidos + 236 integrações + fluxo real 41/41**; sem migração nem mudança de contrato. [Entrega e evidências](R3_MANUTENCAO.md).
+- [x] **U01 — troca de senha — concluída (pedido do usuário, fora da sequência).** `POST /api/auth/password` com senha atual, nova senha nas regras do cadastro, limite de 5 tentativas por conta e compare-and-set na transação; encerra todas as sessões da conta e devolve uma nova (contrato 0.4.0). Senha atual errada é 403 com código próprio, nunca 401. **593 testes rápidos + 241 integrações + fluxo real B14 (42/42 operações)**; sem migração. Integrada no React pela F09. [Entrega e evidências](U01_TROCA_SENHA.md).
 - [x] **B15 — concluída (escopo backend).** `./scripts/ci` única para uso local e workflow (rápidos com lint/formato, contratos, integração e recuperação), aprovada a partir de cópia limpa; configuração em três camadas com exemplos conferidos por teste; `backup`/`restore` com backup de segurança, banco provisório e migrações; `scripts/test-recovery` demonstra reconstrução, perda total e restauração com dados idênticos; runbook de operação. Revisão da R3 corrigiu CI duplicada, `.env.example` atrasado e `fetch` no ESLint. Rails preservado e fora do caminho normal; **retirada formal aguarda a T21**. **582 testes rápidos + 236 integrações + recuperação**; sem migração nem mudança de contrato. [Entrega e evidências](B15_OPERACAO.md).
 
 B10 completa o transporte; B11 registra tentativas; B12 despacha/consulta; B13
@@ -90,7 +91,8 @@ usuário decide a próxima etapa. A F06 e a F07 entregaram no `codelab-web` o
 envio e a avaliação do aluno e o acompanhamento do professor, e a **T21 foi
 validada pela interface** com dados sintéticos (ver [Validação T21](#validação-t21)).
 Depois dela, a F08 acrescentou o cadastro de aluno pela interface (ver
-[Interface F08](#interface-f08)). Aguardam decisão do usuário:
+[Interface F08](#interface-f08)), e a U01/F09, a troca de senha (ver
+[Interface F09](#interface-f09)). Aguardam decisão do usuário:
 - o prazo de retenção da prática (`CodeExecution`);
 - a retirada formal do Rails, que dependia da T21 e agora pode ser decidida;
 - as duas observações de uso registradas na T21.
@@ -206,3 +208,17 @@ a API:
 Contas de professor continuam só pela CLI. São 115 testes simulados, e o teste
 real de turmas agora cria a aluna pela interface, incluindo o 409 de e-mail
 repetido. [Guia local](../../../codelab-web/docs/F08_CADASTRO_ALUNO.md).
+
+## Interface F09
+
+F09 integra a U01 ao React na página **Minha conta** (`#/conta`), aberta pelo
+nome no cabeçalho:
+- dados da conta;
+- troca de senha com validação local;
+- adoção do CSRF novo depois da troca;
+- senha atual errada marcada no próprio campo;
+- confirmação perdida conferida por `GET /api/auth/me`, sem reenvio.
+
+São 121 testes simulados, e o teste real de turmas agora troca a senha da aluna
+pela interface e confere que outro navegador da conta volta ao login.
+[Guia local](../../../codelab-web/docs/F09_TROCA_SENHA.md).

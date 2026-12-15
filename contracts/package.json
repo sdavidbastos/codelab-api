@@ -1,6 +1,6 @@
 {
   "name": "@codelab/api-contract",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Versioned local CodeLab HTTP API schemas and generated TypeScript types.",
   "type": "module",

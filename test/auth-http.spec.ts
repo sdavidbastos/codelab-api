@@ -23,6 +23,12 @@ describe('Authentication HTTP and guards (sessions simulated)', () => {
     ...session,
     user: { id: 'teacher', name: 'Teacher', email: 'teacher@example.test', role: 'TEACHER' },
   }));
+  const rotated = 'c'.repeat(64);
+  const changePassword = jest.fn(async (_input: unknown) => ({
+    ...session,
+    token: rotated,
+    user: { id: 'student', name: 'Student', email: 'student@example.test', role: 'STUDENT' },
+  }));
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
@@ -46,6 +52,7 @@ describe('Authentication HTTP and guards (sessions simulated)', () => {
             : null,
         bootstrap: async () => session,
         login,
+        changePassword,
         checkRequestOrigin: () => {},
         response: (value: SessionContext) => ({
           user: value.user,
@@ -61,6 +68,7 @@ describe('Authentication HTTP and guards (sessions simulated)', () => {
   beforeEach(() => {
     authenticated = false;
     login.mockClear();
+    changePassword.mockClear();
   });
   afterAll(async () => {
     await app.close();
@@ -118,5 +126,44 @@ describe('Authentication HTTP and guards (sessions simulated)', () => {
       .get('/api/questions')
       .set('Cookie', `codelab_session=${token}`)
       .expect(403);
+  });
+  describe('password change', () => {
+    const change = () =>
+      request(app.getHttpServer())
+        .post('/api/auth/password')
+        .set('Cookie', `codelab_session=${token}`)
+        .set('X-CSRF-Token', csrfToken(token));
+    it('requires a signed-in session and its CSRF header', async () => {
+      const body = { currentPassword: 'x', newPassword: 'a long new password' };
+      await change().send(body).expect(401);
+      authenticated = true;
+      await request(app.getHttpServer()).post('/api/auth/password').send(body).expect(401);
+      await change().set('X-CSRF-Token', '0'.repeat(64)).send(body).expect(403);
+      expect(changePassword).not.toHaveBeenCalled();
+    });
+    it('passes both passwords unchanged and rotates the cookie and CSRF', async () => {
+      authenticated = true;
+      const body = { currentPassword: ' old with spaces ', newPassword: ' new pass phrase ' };
+      const response = await change().send(body).expect(200);
+      expect(changePassword.mock.calls[0]?.[0]).toEqual(body);
+      expect(response.headers['set-cookie'][0]).toContain(`codelab_session=${rotated}`);
+      expect(response.body.csrfToken).toBe(csrfToken(rotated));
+      expect(response.headers['cache-control']).toBe('no-store');
+    });
+    it.each([
+      {},
+      { currentPassword: 'x' },
+      { currentPassword: '', newPassword: 'a long new password' },
+      { currentPassword: 'x', newPassword: 'short' },
+      { currentPassword: 'x', newPassword: 'a'.repeat(129) },
+      { currentPassword: 'a'.repeat(129), newPassword: 'a long new password' },
+      { currentPassword: 'x', newPassword: ' '.repeat(12) },
+      { currentPassword: 'x', newPassword: 123456789012 },
+      { currentPassword: 'x', newPassword: 'a long new password', userId: 'teacher' },
+    ])('rejects invalid bodies before any check', async (body) => {
+      authenticated = true;
+      await change().send(body).expect(400);
+      expect(changePassword).not.toHaveBeenCalled();
+    });
   });
 });

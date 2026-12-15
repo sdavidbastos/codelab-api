@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "CodeLab educational API",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "description": "Local MVP: NestJS HTTP API, cookie/CSRF sessions, versioned activities, explicit dispatch/polling and T05 feedback. No official grade, worker/outbox or public re-evaluation. Private engine tokens and hidden case diagnostics never enter student responses."
   },
   "servers": [
@@ -743,6 +743,136 @@
         ],
         "x-roles": [],
         "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Sanitized error; ownership/membership and lifecycle checks apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sanitized error; ownership/membership and lifecycle checks apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Sanitized error; ownership/membership and lifecycle checks apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sanitized error; ownership/membership and lifecycle checks apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Sanitized error; ownership/membership and lifecycle checks apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Sanitized error; ownership/membership and lifecycle checks apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit or quota reached; do not retry before retryAfterSeconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds; same value as retryAfterSeconds.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 86400
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Sanitized error; ownership/membership and lifecycle checks apply.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/password": {
+      "post": {
+        "operationId": "changePassword",
+        "summary": "changePassword",
+        "description": "Signed-in account only. 403 with error CURRENT_PASSWORD_MISMATCH when currentPassword does not match (never 401, which means no session; other 403s are CSRF/origin refusals); 400 when newPassword is invalid or equal to it; 409 when another session changed the password first. 5 attempts per account in 15 minutes, right or wrong. Success ends every session of the account and rotates this one: use the new cookie and csrfToken.",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ],
+        "x-roles": [],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePassword"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success",
@@ -5954,6 +6084,29 @@
         "required": [
           "email",
           "password"
+        ]
+      },
+      "ChangePassword": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "writeOnly": true
+          },
+          "newPassword": {
+            "type": "string",
+            "minLength": 12,
+            "maxLength": 128,
+            "writeOnly": true,
+            "description": "At least one non-blank character; must differ from currentPassword."
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
         ]
       },
       "EmptyAction": {

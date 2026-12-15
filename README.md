@@ -184,8 +184,15 @@ junto de `email`/`password` no JSON. O login renova o cookie e o CSRF.
 Use o novo CSRF nas próximas mutações protegidas. Sessão HttpOnly persistida
 no PostgreSQL, expiração absoluta de oito horas por padrão e logout revogável.
 
-F02 já integra login e sessões no React. Desde a R1, a prática E01/F01 também
-exige login. Configuração, sequência de chamadas e verificação estão no
+`POST /api/auth/password` troca a senha da conta logada (U01). Recebe
+`currentPassword` e `newPassword` (12 a 128 caracteres) com o CSRF atual. A troca
+encerra todas as sessões da conta e devolve uma sessão nova, com cookie e CSRF
+novos. Senha atual errada recebe 403 com `error: "CURRENT_PASSWORD_MISMATCH"`;
+o limite é de 5 tentativas por conta a cada 15 min. Detalhes no
+[guia U01](docs/tcc/U01_TROCA_SENHA.md).
+
+F02 já integra login e sessões no React, e a F09 integra a troca de senha. Desde
+a R1, a prática E01/F01 também exige login. Configuração, sequência de chamadas e verificação estão no
 [guia B05](docs/tcc/B05_SESSOES_AUTORIZACAO.md).
 
 ## Preencher e cadastrar questões — Q01
@@ -374,7 +381,7 @@ npm run contracts:verify     # empacota e compila um consumidor isolado
 
 O último comando exige o Judge0 já iniciado, sobe PostgreSQL descartável e um
 proxy HTTP descartável até o executor, e **cria nove execuções sintéticas
-reais**. Valida as 41 operações contra o contrato, inclusive após reinício da
+reais**. Valida todas as operações (42 desde a U01) contra o contrato, inclusive após reinício da
 API. Não usa o banco ou as credenciais de desenvolvimento; não faz parte dos
 testes normais/CI. O corpo JSON aceita até 1 MB.
 [Contrato e evidências B14](docs/tcc/B14_CONTRATO_INTEGRACAO.md).

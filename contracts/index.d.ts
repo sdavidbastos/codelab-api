@@ -1,4 +1,4 @@
-/** Generated from CodeLab OpenAPI 0.3.0. Do not edit. */
+/** Generated from CodeLab OpenAPI 0.4.0. Do not edit. */
 export interface paths {
     "/openapi.json": {
         parameters: {
@@ -134,6 +134,26 @@ export interface paths {
         get: operations["getSession"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * changePassword
+         * @description Signed-in account only. 403 with error CURRENT_PASSWORD_MISMATCH when currentPassword does not match (never 401, which means no session; other 403s are CSRF/origin refusals); 400 when newPassword is invalid or equal to it; 409 when another session changed the password first. 5 attempts per account in 15 minutes, right or wrong. Success ends every session of the account and rotates this one: use the new cookie and csrfToken.
+         */
+        post: operations["changePassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -769,6 +789,11 @@ export interface components {
             /** Format: email */
             email: string;
             password: string;
+        };
+        ChangePassword: {
+            currentPassword: string;
+            /** @description At least one non-blank character; must differ from currentPassword. */
+            newPassword: string;
         };
         EmptyAction: Record<string, never>;
         ClassroomInput: {
@@ -1903,6 +1928,104 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
+            429: {
+                headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePassword"];
+            };
+        };
         responses: {
             /** @description Success */
             200: {

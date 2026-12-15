@@ -243,7 +243,7 @@ verificados contra a fonte e por um consumidor isolado; nenhum checkout importa
 fontes do outro. Um teste de inventário garante que toda rota real está
 documentada uma vez. O corpo JSON aceita até 1 MB, igual ao proxy web.
 
-O fluxo `scripts/test-backend-real` exercita as 41 operações por HTTP com banco
+O fluxo `scripts/test-backend-real` exercita todas as operações públicas (42 desde a U01) por HTTP com banco
 descartável e o Judge0 real atrás de um proxy HTTP descartável, validando cada
 resposta contra o schema estrito, inclusive após reinício da API. A revisão de
 15/12 deixou ajustes de limites, cotas, logs e concorrência antes da B15.

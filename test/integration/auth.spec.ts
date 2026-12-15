@@ -13,6 +13,7 @@ import { AUTH_LIMITS } from '../../src/modules/auth/auth.service.js';
 import { PasswordService } from '../../src/modules/users/password.service.js';
 import { configureHttp } from '../../src/setup-http.js';
 import { responseCookie, sessionClient, testPassword, type TestSession } from '../helpers/auth.js';
+import { assertResponse } from '../helpers/contracts.js';
 
 if (process.env.NODE_ENV !== 'test') throw new Error('Integration tests require NODE_ENV=test');
 const testUrl = validateDatabaseUrl(process.env.TEST_DATABASE_URL, true);
@@ -55,6 +56,30 @@ describe('B05 sessions and authorization with disposable PostgreSQL', () => {
       userId: user.id,
     };
   }
+  // Password changes use their own accounts: the shared ones keep testPassword.
+  async function account() {
+    const user = await prisma.user.create({
+      data: {
+        name: 'Synthetic password owner',
+        email: `${randomUUID()}@b05.example`,
+        passwordHash: await app.get(PasswordService).hash(testPassword),
+        role: 'STUDENT',
+      },
+    });
+    users.push(user.id);
+    return { id: user.id, email: user.email };
+  }
+  const newPassword = 'a brand new synthetic pass phrase';
+  const signIn = async (email: string, password: string) => {
+    const csrf = await bootstrap();
+    return request(app.getHttpServer())
+      .post('/api/auth/login')
+      .set('Cookie', responseCookie(csrf))
+      .set('X-CSRF-Token', csrf.body.csrfToken)
+      .send({ email, password });
+  };
+  const storedHash = async (id: string) =>
+    (await prisma.user.findUniqueOrThrow({ where: { id } })).passwordHash;
   beforeAll(async () => {
     app = await open();
     prisma = app.get(PrismaService);
@@ -500,6 +525,143 @@ describe('B05 sessions and authorization with disposable PostgreSQL', () => {
       await prisma.$executeRawUnsafe(`DROP TRIGGER b05_reject ON "AuthSession"`);
       await prisma.$executeRawUnsafe(`DROP FUNCTION b05_reject_session()`);
     }
+  });
+  it('changes the password with the current one, rotates this session and ends every other one', async () => {
+    const user = await account();
+    const first = await login(user);
+    const second = await login(user);
+    const before = await storedHash(user.id);
+    const result = await sessionClient(app, first)
+      .post('/api/auth/password')
+      .send({ currentPassword: testPassword, newPassword })
+      .expect(200);
+    assertResponse('changePassword', 200, result.body);
+    expect(result.body.user).toEqual({
+      id: user.id,
+      email: user.email,
+      name: 'Synthetic password owner',
+      role: 'STUDENT',
+    });
+    expect(result.headers['cache-control']).toBe('no-store');
+    const rotated: TestSession = {
+      cookie: responseCookie(result),
+      csrfToken: result.body.csrfToken,
+      userId: user.id,
+    };
+    expect(rotated.cookie).not.toBe(first.cookie);
+    expect(rotated.csrfToken).not.toBe(first.csrfToken);
+    await sessionClient(app, first).get('/api/auth/me').expect(401);
+    await sessionClient(app, second).get('/api/auth/me').expect(401);
+    await sessionClient(app, rotated).get('/api/auth/me').expect(200);
+    expect(await prisma.authSession.count({ where: { userId: user.id } })).toBe(1);
+    const after = await storedHash(user.id);
+    expect(after).not.toBe(before);
+    expect(after).not.toContain(newPassword);
+    expect(await app.get(PasswordService).verify(newPassword, after)).toBe(true);
+    expect((await signIn(user.email, testPassword)).status).toBe(401);
+    expect((await signIn(user.email, newPassword)).status).toBe(200);
+  });
+  it('refuses a wrong or unchanged current password with 403/400 and leaves account and sessions alone', async () => {
+    const user = await account();
+    const session = await login(user);
+    const other = await login(user);
+    const before = await storedHash(user.id);
+    const wrong = await sessionClient(app, session)
+      .post('/api/auth/password')
+      .send({ currentPassword: 'not the synthetic password', newPassword })
+      .expect(403);
+    expect(wrong.body).toEqual({
+      statusCode: 403,
+      message: 'Senha atual incorreta.',
+      error: 'CURRENT_PASSWORD_MISMATCH',
+    });
+    assertResponse('changePassword', 403, wrong.body);
+    expect(wrong.headers['set-cookie']).toBeUndefined();
+    const same = await sessionClient(app, session)
+      .post('/api/auth/password')
+      .send({ currentPassword: testPassword, newPassword: testPassword })
+      .expect(400);
+    expect(same.body.message).toBe('A nova senha deve ser diferente da atual.');
+    await sessionClient(app, session)
+      .post('/api/auth/password')
+      .send({ currentPassword: testPassword, newPassword: 'short' })
+      .expect(400);
+    expect(await storedHash(user.id)).toBe(before);
+    await sessionClient(app, session).get('/api/auth/me').expect(200);
+    await sessionClient(app, other).get('/api/auth/me').expect(200);
+  });
+  it('limits checks per account across its sessions, even with the right password, and needs a signed-in session with CSRF', async () => {
+    const user = await account();
+    const [first, second] = [await login(user), await login(user)];
+    const before = await storedHash(user.id);
+    for (const session of [first, second, first, second, first])
+      await sessionClient(app, session)
+        .post('/api/auth/password')
+        .send({ currentPassword: 'not the synthetic password', newPassword })
+        .expect(403);
+    const limited = await sessionClient(app, second)
+      .post('/api/auth/password')
+      .send({ currentPassword: testPassword, newPassword })
+      .expect(429);
+    expect(limited.body.retryAfterSeconds).toBeGreaterThan(0);
+    expect(limited.headers['retry-after']).toBe(String(limited.body.retryAfterSeconds));
+    expect(await storedHash(user.id)).toBe(before);
+    const csrf = await bootstrap();
+    await request(app.getHttpServer())
+      .post('/api/auth/password')
+      .set('Cookie', responseCookie(csrf))
+      .set('X-CSRF-Token', csrf.body.csrfToken)
+      .send({ currentPassword: testPassword, newPassword })
+      .expect(401);
+    const csrfRefusal = await request(app.getHttpServer())
+      .post('/api/auth/password')
+      .set('Cookie', first.cookie)
+      .send({ currentPassword: testPassword, newPassword })
+      .expect(403);
+    expect(csrfRefusal.body.error).not.toBe('CURRENT_PASSWORD_MISMATCH');
+  });
+  it('lets only one of two concurrent changes win, without deadlock or a second surviving session', async () => {
+    const user = await account();
+    const sessions = [await login(user), await login(user)];
+    const responses = await Promise.all(
+      sessions.map((session, index) =>
+        sessionClient(app, session)
+          .post('/api/auth/password')
+          .send({ currentPassword: testPassword, newPassword: `${newPassword} ${index}` }),
+      ),
+    );
+    const statuses = responses.map((response) => response.status);
+    expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+    expect(statuses.filter((status) => [401, 409].includes(status))).toHaveLength(1);
+    const winner = statuses.indexOf(200);
+    expect(await prisma.authSession.count({ where: { userId: user.id } })).toBe(1);
+    expect(
+      await app.get(PasswordService).verify(`${newPassword} ${winner}`, await storedHash(user.id)),
+    ).toBe(true);
+  });
+  it('rolls back the new password if the new session cannot be stored', async () => {
+    const user = await account();
+    const session = await login(user);
+    const before = await storedHash(user.id);
+    await prisma.$executeRawUnsafe(
+      `CREATE FUNCTION b05_reject_password_session() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW."userId" IS NOT NULL THEN RAISE EXCEPTION 'synthetic session failure'; END IF; RETURN NEW; END $$`,
+    );
+    await prisma.$executeRawUnsafe(
+      `CREATE TRIGGER b05_reject_password BEFORE INSERT ON "AuthSession" FOR EACH ROW EXECUTE FUNCTION b05_reject_password_session()`,
+    );
+    try {
+      const result = await sessionClient(app, session)
+        .post('/api/auth/password')
+        .send({ currentPassword: testPassword, newPassword })
+        .expect(503);
+      expect(result.headers['set-cookie']).toBeUndefined();
+      expect(JSON.stringify(result.body)).not.toContain('synthetic session failure');
+    } finally {
+      await prisma.$executeRawUnsafe(`DROP TRIGGER b05_reject_password ON "AuthSession"`);
+      await prisma.$executeRawUnsafe(`DROP FUNCTION b05_reject_password_session()`);
+    }
+    expect(await storedHash(user.id)).toBe(before);
+    await sessionClient(app, session).get('/api/auth/me').expect(200);
   });
   it('sanitizes database failures on both bootstrap and protected routes', async () => {
     const session = await login();

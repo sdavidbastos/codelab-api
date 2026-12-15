@@ -1,0 +1,69 @@
+{
+  "task": "U01 — password change (user request, outside list B)",
+  "date": "2026-12-15",
+  "repository": "codelab-api",
+  "baseCommits": {
+    "api": "1217fab",
+    "web": "0affdbc"
+  },
+  "contract": {
+    "version": "0.4.0",
+    "previous": "0.3.0",
+    "added": [
+      "operation changePassword (POST /api/auth/password)",
+      "schema ChangePassword"
+    ]
+  },
+  "migration": false,
+  "checks": {
+    "fastTests": {
+      "command": "./scripts/api test",
+      "includes": "typecheck, build, eslint, prettier --check, jest without network",
+      "passed": 593,
+      "suites": 27,
+      "delta": "+11 (session/CSRF required, passwords passed unchanged, rotation, 9 invalid bodies)"
+    },
+    "contracts": {
+      "check": "0.4.0 passed",
+      "verify": "isolated consumer passed"
+    },
+    "databaseIntegration": {
+      "command": "./scripts/api test-db",
+      "passed": 241,
+      "suites": 13,
+      "delta": "+5",
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only"
+    },
+    "backendRealFlow": {
+      "command": "./scripts/test-backend-real",
+      "passed": true,
+      "operationsCovered": 42,
+      "httpRequests": 143,
+      "engineExecutions": 9,
+      "passwordChange": "student with a second session: wrong current password 403 with the code, change 200, second session 401, rotated session 200",
+      "database": "disposable PostgreSQL tmpfs; real Judge0 behind a disposable proxy"
+    },
+    "webRealCheck": "codelab-web test:classrooms:real: student changes the password through the UI; another browser on the account returns to the login; later login with the new password",
+    "developmentStack": {
+      "command": "./scripts/api up",
+      "migrations": "none",
+      "starterQuestionsCreated": 0,
+      "openapiVersion": "0.4.0",
+      "anonymousPasswordChangeStatus": 401,
+      "accountsChanged": "none"
+    }
+  },
+  "behaviour": {
+    "success": "200 Session; every session of the account ended; this browser gets a new cookie and CSRF",
+    "wrongCurrentPassword": "403 with error CURRENT_PASSWORD_MISMATCH (never 401)",
+    "invalidOrUnchanged": 400,
+    "concurrentChange": "409 (or 401 if the winner already ended this session); one winner, no deadlock",
+    "limit": "5 attempts per account per 15 minutes, right or wrong, with retryAfterSeconds",
+    "failure": "503 sanitized; transaction rolled back, old password and sessions kept"
+  },
+  "limitations": [
+    "no forgotten-password recovery (needs transactional e-mail, outside the MVP)",
+    "name and e-mail cannot be changed",
+    "a login with the old password finishing in the same milliseconds as the change may keep its session"
+  ]
+}
