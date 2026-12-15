@@ -10,7 +10,11 @@ export function classroomScope(user: SessionUser): Prisma.ClassroomWhereInput {
 
 // Serialize enrollment lifecycle changes on the parent, with ownership checked
 // inside the same transaction. No timestamp changes merely to acquire a lock.
-export async function lockOwnedClassroom(tx: Prisma.TransactionClient, id: string, teacherId: string): Promise<void> {
+export async function lockOwnedClassroom(
+  tx: Prisma.TransactionClient,
+  id: string,
+  teacherId: string,
+): Promise<void> {
   const rows = await tx.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "Classroom"
     WHERE "id" = ${id}::uuid AND "teacherId" = ${teacherId}::uuid FOR UPDATE`;

@@ -8,7 +8,9 @@ const PREFIX = 'scrypt$131072$8$1';
 export class PasswordService {
   private derive(password: string, salt: Buffer): Promise<Buffer> {
     return new Promise((resolve, reject) => {
-      scrypt(password, salt, 64, PARAMETERS, (error, key) => error ? reject(error) : resolve(key));
+      scrypt(password, salt, 64, PARAMETERS, (error, key) =>
+        error ? reject(error) : resolve(key),
+      );
     });
   }
 

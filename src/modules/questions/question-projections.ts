@@ -30,15 +30,31 @@ interface StudentVersionSource {
 // used by B09 after activity/membership authorization; it grants no access itself.
 export function studentQuestionVersion(version: StudentVersionSource) {
   return {
-    id: version.id, questionId: version.questionId, number: version.number,
-    title: version.title, statement: version.statement, learningObjective: version.learningObjective,
-    inputDescription: version.inputDescription, outputDescription: version.outputDescription,
-    constraints: version.constraints, starterCode: version.starterCode, language: version.language,
-    comparisonPolicy: version.comparisonPolicy, comparisonDescription: TEXT_COMPARISON_DESCRIPTION,
-    cpuTimeLimitSeconds: version.cpuTimeLimitSeconds, wallTimeLimitSeconds: version.wallTimeLimitSeconds,
-    memoryLimitKb: version.memoryLimitKb, publishedAt: version.publishedAt,
-    testCases: version.testCases.filter(item => item.visibility === 'PUBLIC').map((item, index) => ({
-      id: item.id, position: index + 1, stdin: item.stdin, expectedOutput: item.expectedOutput, explanation: item.explanation,
-    })),
+    id: version.id,
+    questionId: version.questionId,
+    number: version.number,
+    title: version.title,
+    statement: version.statement,
+    learningObjective: version.learningObjective,
+    inputDescription: version.inputDescription,
+    outputDescription: version.outputDescription,
+    constraints: version.constraints,
+    starterCode: version.starterCode,
+    language: version.language,
+    comparisonPolicy: version.comparisonPolicy,
+    comparisonDescription: TEXT_COMPARISON_DESCRIPTION,
+    cpuTimeLimitSeconds: version.cpuTimeLimitSeconds,
+    wallTimeLimitSeconds: version.wallTimeLimitSeconds,
+    memoryLimitKb: version.memoryLimitKb,
+    publishedAt: version.publishedAt,
+    testCases: version.testCases
+      .filter((item) => item.visibility === 'PUBLIC')
+      .map((item, index) => ({
+        id: item.id,
+        position: index + 1,
+        stdin: item.stdin,
+        expectedOutput: item.expectedOutput,
+        explanation: item.explanation,
+      })),
   };
 }

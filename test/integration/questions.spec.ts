@@ -68,9 +68,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     });
     expect(question.testCases[0]).not.toHaveProperty('questionId');
     expect(await prisma.questionTestCase.count({ where: { questionId: question.id } })).toBe(2);
-    const fetched = await http()
-      .get(`/api/questions/${question.id}`)
-      .expect(200);
+    const fetched = await http().get(`/api/questions/${question.id}`).expect(200);
     expect(fetched.body).toEqual(question);
   });
   it('preserves empty output, Unicode, leading and trailing spaces', async () => {
@@ -109,9 +107,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
         ],
       })
       .expect(400);
-    expect(
-      (await http().get(`/api/questions/${question.id}`).expect(200)).body,
-    ).toEqual(question);
+    expect((await http().get(`/api/questions/${question.id}`).expect(200)).body).toEqual(question);
   });
   it('rolls back both question and case replacement if a later database write fails', async () => {
     const question = await create();
@@ -130,9 +126,9 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
         })
         .expect(503);
       expect(response.body.message).toBe('Não foi possível acessar o cadastro de questões.');
-      expect(
-        (await http().get(`/api/questions/${question.id}`).expect(200)).body,
-      ).toEqual(question);
+      expect((await http().get(`/api/questions/${question.id}`).expect(200)).body).toEqual(
+        question,
+      );
     } finally {
       await prisma.$executeRawUnsafe(`DROP TRIGGER q01_test_reject ON "QuestionTestCase"`);
       await prisma.$executeRawUnsafe(`DROP FUNCTION q01_test_reject_case()`);
@@ -155,10 +151,7 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
           .expect(200)
       ).body,
     ).toEqual(published);
-    await http()
-      .patch(path)
-      .send({ testCases: [], title: 'Must not change' })
-      .expect(409);
+    await http().patch(path).send({ testCases: [], title: 'Must not change' }).expect(409);
     await http().delete(path).expect(409);
     expect((await http().get(path).expect(200)).body).toEqual(published);
   });
@@ -214,10 +207,9 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     configureHttp(app);
     await app.init();
     prisma = app.get(PrismaService);
-    expect(
-      (await http().get(`/api/questions/${question.id}`).expect(200)).body
-        .status,
-    ).toBe('PUBLISHED');
+    expect((await http().get(`/api/questions/${question.id}`).expect(200)).body.status).toBe(
+      'PUBLISHED',
+    );
   });
   it('sanitizes database failures without connecting to Judge0', async () => {
     const url = new URL(testUrl);
@@ -233,7 +225,8 @@ describe('Questions with disposable PostgreSQL (real HTTP/Prisma)', () => {
     try {
       const result = await request(failedApp.getHttpServer())
         .post('/api/auth/login')
-        .set('Cookie', session.cookie).set('X-CSRF-Token', session.csrfToken)
+        .set('Cookie', session.cookie)
+        .set('X-CSRF-Token', session.csrfToken)
         .send({ email: 'synthetic@example.test', password: 'synthetic' })
         .expect(503);
       expect(result.body.message).toBe('Não foi possível acessar a autenticação.');

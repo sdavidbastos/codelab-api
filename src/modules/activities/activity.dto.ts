@@ -4,7 +4,7 @@ import { ActivityStatus } from '../../generated/prisma/client.js';
 import { ClassroomPaginationDto } from '../classrooms/classroom.dto.js';
 
 export class CreateActivityDto {
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @Length(3, 160)
   @Matches(/^[^\u0000-\u001f\u007f]+$/u)
@@ -25,7 +25,7 @@ export class ListActivitiesDto extends ClassroomPaginationDto {
   status?: ActivityStatus;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MaxLength(100)
   search?: string;

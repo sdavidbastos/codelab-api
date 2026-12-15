@@ -6,6 +6,10 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { SessionGuard } from './session.guard.js';
 
-@Module({ imports: [DatabaseModule, UsersModule, RateLimitModule], controllers: [AuthController],
-  providers: [AuthService, SessionGuard], exports: [SessionGuard, AuthService] })
+@Module({
+  imports: [DatabaseModule, UsersModule, RateLimitModule],
+  controllers: [AuthController],
+  providers: [AuthService, SessionGuard],
+  exports: [SessionGuard, AuthService],
+})
 export class AuthModule {}

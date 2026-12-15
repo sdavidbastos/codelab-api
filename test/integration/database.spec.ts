@@ -37,10 +37,19 @@ describe('Prisma with disposable PostgreSQL (real integration)', () => {
   });
 
   it('connects to the test database as its own unprivileged role', async () => {
-    const rows = await prisma.$queryRaw<{ database: string; username: string; superuser: boolean; create_db: boolean }[]>`
+    const rows = await prisma.$queryRaw<
+      { database: string; username: string; superuser: boolean; create_db: boolean }[]
+    >`
       SELECT current_database() AS database, current_user AS username,
         rolsuper AS superuser, rolcreatedb AS create_db FROM pg_roles WHERE rolname = current_user`;
-    expect(rows).toEqual([{ database: 'codelab_nest_test', username: 'codelab_test', superuser: false, create_db: false }]);
+    expect(rows).toEqual([
+      {
+        database: 'codelab_nest_test',
+        username: 'codelab_test',
+        superuser: false,
+        create_db: false,
+      },
+    ]);
   });
   it('applies the baseline once even after deploying migrations twice', async () => {
     const rows = await prisma.$queryRaw<{ migration_name: string }[]>`
@@ -49,10 +58,12 @@ describe('Prisma with disposable PostgreSQL (real integration)', () => {
     expect(rows).toEqual([{ migration_name: '20261107000100_database_baseline' }]);
   });
   it('rolls back a failed transaction', async () => {
-    await expect(prisma.$transaction(async tx => {
-      await tx.$executeRaw`INSERT INTO b02_persistence_probe (id, value) VALUES ('rollback', 'must disappear')`;
-      throw new Error('synthetic rollback');
-    })).rejects.toThrow('synthetic rollback');
+    await expect(
+      prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`INSERT INTO b02_persistence_probe (id, value) VALUES ('rollback', 'must disappear')`;
+        throw new Error('synthetic rollback');
+      }),
+    ).rejects.toThrow('synthetic rollback');
     const rows = await prisma.$queryRaw`SELECT id FROM b02_persistence_probe WHERE id = 'rollback'`;
     expect(rows).toEqual([]);
   });
@@ -62,11 +73,14 @@ describe('Prisma with disposable PostgreSQL (real integration)', () => {
     await app.close();
     app = await openApp();
     prisma = app.get(PrismaService);
-    const rows = await prisma.$queryRaw`SELECT value FROM b02_persistence_probe WHERE id = 'committed'`;
+    const rows =
+      await prisma.$queryRaw`SELECT value FROM b02_persistence_probe WHERE id = 'committed'`;
     expect(rows).toEqual([{ value }]);
   });
   it('reports readiness after a real database query', async () => {
-    await request(app.getHttpServer()).get('/api/health/ready').expect(200)
+    await request(app.getHttpServer())
+      .get('/api/health/ready')
+      .expect(200)
       .expect({ status: 'ok', database: 'up' });
   });
   it('returns only a sanitized 503 for real connection failure while liveness stays up', async () => {
@@ -75,10 +89,16 @@ describe('Prisma with disposable PostgreSQL (real integration)', () => {
     const database = new PrismaService(new ConfigService({ DATABASE_URL: unreachable.toString() }));
     const failedApp = await openApp(database);
     try {
-      await request(failedApp.getHttpServer()).get('/api/health/ready').expect(503)
+      await request(failedApp.getHttpServer())
+        .get('/api/health/ready')
+        .expect(503)
         .expect({ status: 'unavailable', database: 'down' });
-      await request(failedApp.getHttpServer()).get('/api/health').expect(200)
+      await request(failedApp.getHttpServer())
+        .get('/api/health')
+        .expect(200)
         .expect({ status: 'ok', service: 'codelab-api' });
-    } finally { await failedApp.close(); }
+    } finally {
+      await failedApp.close();
+    }
   });
 });

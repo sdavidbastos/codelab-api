@@ -1,12 +1,28 @@
-import { ForbiddenException, HttpException, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  HttpException,
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { PrismaService } from '../../database/prisma.service.js';
-import { RateLimitService, RATE_WINDOW_MS, type RateRule } from '../rate-limit/rate-limit.service.js';
+import {
+  RateLimitService,
+  RATE_WINDOW_MS,
+  type RateRule,
+} from '../rate-limit/rate-limit.service.js';
 import { PasswordService } from '../users/password.service.js';
 import { LoginDto } from './login.dto.js';
-import { clientAddress, csrfToken, sessionCookie, tokenHash, type SessionContext } from './auth-http.js';
+import {
+  clientAddress,
+  csrfToken,
+  sessionCookie,
+  tokenHash,
+  type SessionContext,
+} from './auth-http.js';
 
 const userSelect = { id: true, name: true, email: true, role: true } as const;
 // A valid fixed-cost hash ensures unknown accounts still perform scrypt.
@@ -22,24 +38,35 @@ export const AUTH_LIMITS = {
 
 @Injectable()
 export class AuthService {
-  constructor(private readonly prisma: PrismaService, private readonly passwords: PasswordService,
-    private readonly config: ConfigService, private readonly limits: RateLimitService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly passwords: PasswordService,
+    private readonly config: ConfigService,
+    private readonly limits: RateLimitService,
+  ) {}
 
-  get secureCookie(): boolean { return this.config.getOrThrow<boolean>('SESSION_COOKIE_SECURE'); }
+  get secureCookie(): boolean {
+    return this.config.getOrThrow<boolean>('SESSION_COOKIE_SECURE');
+  }
 
   private async safe<T>(work: () => Promise<T>): Promise<T> {
-    try { return await work(); }
-    catch (error: unknown) {
+    try {
+      return await work();
+    } catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException('Não foi possível acessar a autenticação.', { cause: error });
+      throw new ServiceUnavailableException('Não foi possível acessar a autenticação.', {
+        cause: error,
+      });
     }
   }
 
   checkRequestOrigin(request: IncomingMessage): void {
     const origin = request.headers.origin;
     const allowed = this.config.getOrThrow<string[]>('AUTH_ALLOWED_ORIGINS');
-    if (request.headers['sec-fetch-site'] === 'cross-site' ||
-      (origin !== undefined && (typeof origin !== 'string' || !allowed.includes(origin)))) {
+    if (
+      request.headers['sec-fetch-site'] === 'cross-site' ||
+      (origin !== undefined && (typeof origin !== 'string' || !allowed.includes(origin)))
+    ) {
       throw new ForbiddenException('Origem não permitida.');
     }
   }
@@ -49,7 +76,8 @@ export class AuthService {
     if (!token) return null;
     return this.safe(async () => {
       const row = await this.prisma.authSession.findUnique({
-        where: { tokenHash: tokenHash(token) }, select: { tokenHash: true, expiresAt: true, user: { select: userSelect } },
+        where: { tokenHash: tokenHash(token) },
+        select: { tokenHash: true, expiresAt: true, user: { select: userSelect } },
       });
       if (!row || row.expiresAt <= new Date()) return null;
       return { ...row, token };
@@ -75,31 +103,50 @@ export class AuthService {
     });
   }
 
-  login(input: LoginDto, current: SessionContext, request: IncomingMessage): Promise<SessionContext> {
+  login(
+    input: LoginDto,
+    current: SessionContext,
+    request: IncomingMessage,
+  ): Promise<SessionContext> {
     return this.safe(async () => {
       const now = new Date();
       await this.limits.consume(AUTH_LIMITS.loginAddress, clientAddress(request), now);
       await this.limits.consume(AUTH_LIMITS.loginAccount, input.email, now);
-      const user = await this.prisma.user.findUnique({ where: { email: input.email }, select: { ...userSelect, passwordHash: true } });
+      const user = await this.prisma.user.findUnique({
+        where: { email: input.email },
+        select: { ...userSelect, passwordHash: true },
+      });
       const valid = await this.passwords.verify(input.password, user?.passwordHash ?? DUMMY_HASH);
       if (!valid || !user) throw new UnauthorizedException('E-mail ou senha inválidos.');
       const { passwordHash: _passwordHash, ...publicUser } = user;
       const token = randomBytes(32).toString('hex');
-      const expiresAt = new Date(now.getTime() + this.config.getOrThrow<number>('SESSION_TTL_SECONDS') * 1000);
-      await this.prisma.$transaction(async tx => {
-        const consumed = await tx.authSession.deleteMany({ where: { tokenHash: current.tokenHash, expiresAt: { gt: new Date() } } });
+      const expiresAt = new Date(
+        now.getTime() + this.config.getOrThrow<number>('SESSION_TTL_SECONDS') * 1000,
+      );
+      await this.prisma.$transaction(async (tx) => {
+        const consumed = await tx.authSession.deleteMany({
+          where: { tokenHash: current.tokenHash, expiresAt: { gt: new Date() } },
+        });
         if (!consumed.count) throw new UnauthorizedException('Sessão expirada.');
-        await tx.authSession.create({ data: { tokenHash: tokenHash(token), userId: user.id, expiresAt } });
+        await tx.authSession.create({
+          data: { tokenHash: tokenHash(token), userId: user.id, expiresAt },
+        });
       });
       return { token, tokenHash: tokenHash(token), expiresAt, user: publicUser };
     });
   }
 
   logout(session: SessionContext): Promise<void> {
-    return this.safe(async () => { await this.prisma.authSession.deleteMany({ where: { tokenHash: session.tokenHash } }); });
+    return this.safe(async () => {
+      await this.prisma.authSession.deleteMany({ where: { tokenHash: session.tokenHash } });
+    });
   }
 
   response(session: SessionContext) {
-    return { user: session.user, csrfToken: csrfToken(session.token), expiresAt: session.expiresAt };
+    return {
+      user: session.user,
+      csrfToken: csrfToken(session.token),
+      expiresAt: session.expiresAt,
+    };
   }
 }

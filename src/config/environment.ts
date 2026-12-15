@@ -30,31 +30,50 @@ export function validateEnvironment(input: Record<string, unknown>): ApiEnvironm
   if (environment !== 'development' && environment !== 'test' && environment !== 'production') {
     throw new EnvironmentValidationError(['NODE_ENV']);
   }
-  if (typeof host !== 'string' || isIP(host) === 0) throw new EnvironmentValidationError(['API_HOST']);
+  if (typeof host !== 'string' || isIP(host) === 0)
+    throw new EnvironmentValidationError(['API_HOST']);
   const port = typeof rawPort === 'string' && /^\d+$/.test(rawPort) ? Number(rawPort) : NaN;
   if (!Number.isSafeInteger(port) || port < 1 || port > 65535) {
     throw new EnvironmentValidationError(['API_PORT']);
   }
   const isTest = environment === 'test';
-  const databaseUrl = validateDatabaseUrl(isTest ? input.TEST_DATABASE_URL : input.DATABASE_URL, isTest);
+  const databaseUrl = validateDatabaseUrl(
+    isTest ? input.TEST_DATABASE_URL : input.DATABASE_URL,
+    isTest,
+  );
   const rawTtl = String(input.SESSION_TTL_SECONDS ?? '28800');
   const ttl = /^\d+$/.test(rawTtl) ? Number(rawTtl) : NaN;
-  if (!Number.isSafeInteger(ttl) || ttl < 60 || ttl > 604800) throw new EnvironmentValidationError(['SESSION_TTL_SECONDS']);
-  const rawSecure = input.SESSION_COOKIE_SECURE ?? (environment === 'production' ? 'true' : 'false');
-  if (!['true', 'false'].includes(String(rawSecure)) || (environment === 'production' && String(rawSecure) !== 'true')) {
+  if (!Number.isSafeInteger(ttl) || ttl < 60 || ttl > 604800)
+    throw new EnvironmentValidationError(['SESSION_TTL_SECONDS']);
+  const rawSecure =
+    input.SESSION_COOKIE_SECURE ?? (environment === 'production' ? 'true' : 'false');
+  if (
+    !['true', 'false'].includes(String(rawSecure)) ||
+    (environment === 'production' && String(rawSecure) !== 'true')
+  ) {
     throw new EnvironmentValidationError(['SESSION_COOKIE_SECURE']);
   }
-  const rawOrigins = input.AUTH_ALLOWED_ORIGINS ?? (environment === 'production' ? '' : 'http://localhost:5173,http://localhost:5175,http://localhost:3001');
+  const rawOrigins =
+    input.AUTH_ALLOWED_ORIGINS ??
+    (environment === 'production'
+      ? ''
+      : 'http://localhost:5173,http://localhost:5175,http://localhost:3001');
   let origins: string[];
   try {
     if (typeof rawOrigins !== 'string' || !rawOrigins) throw new Error();
-    origins = rawOrigins.split(',').map(value => {
+    origins = rawOrigins.split(',').map((value) => {
       const url = new URL(value.trim());
-      if (!['http:', 'https:'].includes(url.protocol) || url.origin !== value.trim() ||
-        (environment === 'production' && url.protocol !== 'https:')) throw new Error();
+      if (
+        !['http:', 'https:'].includes(url.protocol) ||
+        url.origin !== value.trim() ||
+        (environment === 'production' && url.protocol !== 'https:')
+      )
+        throw new Error();
       return url.origin;
     });
-  } catch { throw new EnvironmentValidationError(['AUTH_ALLOWED_ORIGINS']); }
+  } catch {
+    throw new EnvironmentValidationError(['AUTH_ALLOWED_ORIGINS']);
+  }
   // Number of reverse proxies in front of the API (web nginx = 1). Only that many
   // X-Forwarded-For entries, counted from the right, are trusted; 0 uses the socket.
   const rawHops = String(input.TRUST_PROXY_HOPS ?? '0');
@@ -63,25 +82,47 @@ export function validateEnvironment(input: Record<string, unknown>): ApiEnvironm
   // (the default in tests, which drive it explicitly); otherwise 1–60 s.
   const rawReconciler = String(input.EVALUATION_RECONCILER_MS ?? (isTest ? '0' : '5000'));
   const reconcilerMs = /^\d{1,5}$/.test(rawReconciler) ? Number(rawReconciler) : NaN;
-  if (!(reconcilerMs === 0 || (reconcilerMs >= 1000 && reconcilerMs <= 60000))) throw new EnvironmentValidationError(['EVALUATION_RECONCILER_MS']);
-  const result: ApiEnvironment = { NODE_ENV: environment, API_HOST: host, API_PORT: port, DATABASE_URL: databaseUrl,
-    SESSION_TTL_SECONDS: ttl, SESSION_COOKIE_SECURE: String(rawSecure) === 'true', AUTH_ALLOWED_ORIGINS: origins,
-    TRUST_PROXY_HOPS: Number(rawHops), EVALUATION_RECONCILER_MS: reconcilerMs };
+  if (!(reconcilerMs === 0 || (reconcilerMs >= 1000 && reconcilerMs <= 60000)))
+    throw new EnvironmentValidationError(['EVALUATION_RECONCILER_MS']);
+  const result: ApiEnvironment = {
+    NODE_ENV: environment,
+    API_HOST: host,
+    API_PORT: port,
+    DATABASE_URL: databaseUrl,
+    SESSION_TTL_SECONDS: ttl,
+    SESSION_COOKIE_SECURE: String(rawSecure) === 'true',
+    AUTH_ALLOWED_ORIGINS: origins,
+    TRUST_PROXY_HOPS: Number(rawHops),
+    EVALUATION_RECONCILER_MS: reconcilerMs,
+  };
   const judgeUrl = isTest ? input.TEST_JUDGE0_URL : input.JUDGE0_URL;
   if (judgeUrl !== undefined && judgeUrl !== '') {
     try {
       if (typeof judgeUrl !== 'string') throw new Error();
       const url = new URL(judgeUrl);
-      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error();
-      if (isTest && !['127.0.0.1', 'localhost', 'judge0-test'].includes(url.hostname)) throw new Error();
+      if (
+        !['http:', 'https:'].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.search ||
+        url.hash ||
+        url.pathname !== '/'
+      )
+        throw new Error();
+      if (isTest && !['127.0.0.1', 'localhost', 'judge0-test'].includes(url.hostname))
+        throw new Error();
       result.JUDGE0_URL = url.origin;
-    } catch { throw new EnvironmentValidationError([isTest ? 'TEST_JUDGE0_URL' : 'JUDGE0_URL']); }
+    } catch {
+      throw new EnvironmentValidationError([isTest ? 'TEST_JUDGE0_URL' : 'JUDGE0_URL']);
+    }
   }
   // Tests never inherit the private credentials of the development executor.
   if (!isTest && input.JUDGE0_AUTH_TOKEN !== undefined && input.JUDGE0_AUTH_TOKEN !== '') {
-    if (typeof input.JUDGE0_AUTH_TOKEN !== 'string' || /[\r\n]/.test(input.JUDGE0_AUTH_TOKEN)) throw new EnvironmentValidationError(['JUDGE0_AUTH_TOKEN']);
+    if (typeof input.JUDGE0_AUTH_TOKEN !== 'string' || /[\r\n]/.test(input.JUDGE0_AUTH_TOKEN))
+      throw new EnvironmentValidationError(['JUDGE0_AUTH_TOKEN']);
     const header = input.JUDGE0_AUTH_HEADER ?? 'X-Auth-Token';
-    if (typeof header !== 'string' || !/^X-[A-Za-z0-9-]{1,60}$/.test(header)) throw new EnvironmentValidationError(['JUDGE0_AUTH_HEADER']);
+    if (typeof header !== 'string' || !/^X-[A-Za-z0-9-]{1,60}$/.test(header))
+      throw new EnvironmentValidationError(['JUDGE0_AUTH_HEADER']);
     result.JUDGE0_AUTH_TOKEN = input.JUDGE0_AUTH_TOKEN;
     result.JUDGE0_AUTH_HEADER = header;
   }
@@ -93,11 +134,24 @@ export function validateDatabaseUrl(value: unknown, isTest: boolean): string {
   try {
     if (typeof value !== 'string') throw new Error();
     const url = new URL(value);
-    if (!['postgresql:', 'postgres:'].includes(url.protocol) || !url.hostname ||
-      !url.username || !url.password || url.pathname.length < 2 || url.hash) throw new Error();
+    if (
+      !['postgresql:', 'postgres:'].includes(url.protocol) ||
+      !url.hostname ||
+      !url.username ||
+      !url.password ||
+      url.pathname.length < 2 ||
+      url.hash
+    )
+      throw new Error();
     // Tests never inherit development credentials or choose an arbitrary target.
-    if (isTest && (url.hostname !== 'db-test' || url.pathname !== '/codelab_nest_test' ||
-      url.username !== 'codelab_test' || url.search)) throw new Error();
+    if (
+      isTest &&
+      (url.hostname !== 'db-test' ||
+        url.pathname !== '/codelab_nest_test' ||
+        url.username !== 'codelab_test' ||
+        url.search)
+    )
+      throw new Error();
     return value;
   } catch {
     throw new EnvironmentValidationError([key]);

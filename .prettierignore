@@ -1,0 +1,11 @@
+# Generated or byte-compared artifacts, and prose kept with manual line breaks.
+src/generated/
+dist/
+contracts/
+artifacts/
+docs/
+*.md
+package-lock.json
+infra/
+.github/
+.agents/

@@ -11,6 +11,16 @@ import { AttemptsController } from './attempts.controller.js';
 import { AttemptsService } from './attempts.service.js';
 import { EvaluationReconciler } from './evaluation-reconciler.js';
 
-@Module({ imports: [DatabaseModule, AuthModule, Judge0Module], controllers: [AttemptsController, AttemptResultsController], providers: [AttemptsService, AttemptExecutionStore, AttemptExecutionService, AttemptResultsService, EvaluationReconciler,
-  { provide: ATTEMPT_QUOTA, useValue: DEFAULT_ATTEMPT_QUOTA }] })
+@Module({
+  imports: [DatabaseModule, AuthModule, Judge0Module],
+  controllers: [AttemptsController, AttemptResultsController],
+  providers: [
+    AttemptsService,
+    AttemptExecutionStore,
+    AttemptExecutionService,
+    AttemptResultsService,
+    EvaluationReconciler,
+    { provide: ATTEMPT_QUOTA, useValue: DEFAULT_ATTEMPT_QUOTA },
+  ],
+})
 export class AttemptsModule {}

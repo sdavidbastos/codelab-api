@@ -38,16 +38,22 @@ export function configureHttp(app: INestApplication, options: HttpOptions = {}):
   });
   // Authored exercises may contain private tests. Do not retain teacher payloads
   // or their previews in browser/shared caches after logout or account changes.
-  app.use('/api/questions', (_request: IncomingMessage, response: ServerResponse, next: () => void) => {
-    response.setHeader('Cache-Control', 'no-store');
-    response.setHeader('Pragma', 'no-cache');
-    next();
-  });
-  app.use(['/api/activities', '/api/classrooms', '/api/attempts'], (_request: IncomingMessage, response: ServerResponse, next: () => void) => {
-    response.setHeader('Cache-Control', 'no-store');
-    response.setHeader('Pragma', 'no-cache');
-    next();
-  });
+  app.use(
+    '/api/questions',
+    (_request: IncomingMessage, response: ServerResponse, next: () => void) => {
+      response.setHeader('Cache-Control', 'no-store');
+      response.setHeader('Pragma', 'no-cache');
+      next();
+    },
+  );
+  app.use(
+    ['/api/activities', '/api/classrooms', '/api/attempts'],
+    (_request: IncomingMessage, response: ServerResponse, next: () => void) => {
+      response.setHeader('Cache-Control', 'no-store');
+      response.setHeader('Pragma', 'no-cache');
+      next();
+    },
+  );
   app.useGlobalPipes(createInputValidationPipe());
   app.useGlobalFilters(new ApiExceptionFilter(app.getHttpAdapter()));
 }

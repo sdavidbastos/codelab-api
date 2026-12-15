@@ -14,7 +14,13 @@ import { StarterQuestionsModule } from './modules/starter-questions/starter-ques
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true, skipProcessEnv: true, cache: true, validate: validateEnvironment }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      ignoreEnvFile: true,
+      skipProcessEnv: true,
+      cache: true,
+      validate: validateEnvironment,
+    }),
     HealthModule,
     UsersModule,
     AuthModule,

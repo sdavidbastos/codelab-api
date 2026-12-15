@@ -1,19 +1,33 @@
 import { HttpException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { Judge0Port } from '../../integrations/judge0/judge0.port.js';
-import type { BatchDispatchResult, BatchPollResult } from '../../integrations/judge0/judge0.port.js';
+import type {
+  BatchDispatchResult,
+  BatchPollResult,
+} from '../../integrations/judge0/judge0.port.js';
 import type { SessionUser } from '../auth/auth-http.js';
 import { AttemptExecutionStore } from './attempt-execution.store.js';
 import { executionSummary } from './attempt-execution-policy.js';
 
 @Injectable()
 export class AttemptExecutionService {
-  constructor(private readonly store: AttemptExecutionStore, private readonly judge: Judge0Port) {}
+  constructor(
+    private readonly store: AttemptExecutionStore,
+    private readonly judge: Judge0Port,
+  ) {}
 
   private async safe<T>(attemptId: string, work: () => Promise<T>): Promise<T> {
-    try { return await work(); }
-    catch (error: unknown) {
+    try {
+      return await work();
+    } catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException({ message: 'Não foi possível atualizar a avaliação. Consulte a tentativa; não reenvie automaticamente.', attemptId }, { cause: error });
+      throw new ServiceUnavailableException(
+        {
+          message:
+            'Não foi possível atualizar a avaliação. Consulte a tentativa; não reenvie automaticamente.',
+          attemptId,
+        },
+        { cause: error },
+      );
     }
   }
 
@@ -30,16 +44,23 @@ export class AttemptExecutionService {
       const plan = await this.store.claimDispatch(attemptId, user, { version, languageId });
       if (plan) {
         let outcomes: BatchDispatchResult[];
-        try { outcomes = await this.judge.submitBatch(plan.items); }
-        catch { outcomes = []; } // Acceptance may be unknown. Never retry POST.
+        try {
+          outcomes = await this.judge.submitBatch(plan.items);
+        } catch {
+          outcomes = [];
+        } // Acceptance may be unknown. Never retry POST.
         let storageFailed = false;
         // Each confirmation is committed independently; failure of one token
         // must not roll back tokens of the other cases already accepted.
         for (const item of plan.items) {
-          const matches = outcomes.filter(outcome => outcome.id === item.id);
-          const outcome = matches.length === 1 ? matches[0].outcome : { kind: 'uncertain' as const };
-          try { await this.store.saveDispatch(plan.runId, item.id, outcome); }
-          catch { storageFailed = true; }
+          const matches = outcomes.filter((outcome) => outcome.id === item.id);
+          const outcome =
+            matches.length === 1 ? matches[0].outcome : { kind: 'uncertain' as const };
+          try {
+            await this.store.saveDispatch(plan.runId, item.id, outcome);
+          } catch {
+            storageFailed = true;
+          }
         }
         if (storageFailed) throw new Error('Dispatch persistence unavailable');
       }
@@ -65,12 +86,17 @@ export class AttemptExecutionService {
     const claimed = await this.store.claimPoll(runId);
     if (!claimed) return false;
     let outcomes: BatchPollResult[];
-    try { outcomes = await this.judge.pollBatch(claimed.items); }
-    catch { outcomes = []; }
+    try {
+      outcomes = await this.judge.pollBatch(claimed.items);
+    } catch {
+      outcomes = [];
+    }
     // Correlation stays within the exact requested ID/token pairs. The B10
     // adapter validates HTTP results; this also guards a substituted port.
-    const matching = claimed.items.flatMap(item => {
-      const matches = outcomes.filter(outcome => outcome.id === item.id && outcome.token === item.token);
+    const matching = claimed.items.flatMap((item) => {
+      const matches = outcomes.filter(
+        (outcome) => outcome.id === item.id && outcome.token === item.token,
+      );
       return matches.length === 1 ? [matches[0]] : [];
     });
     await this.store.savePoll(claimed.runId, matching);

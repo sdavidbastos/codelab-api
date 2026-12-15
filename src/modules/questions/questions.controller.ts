@@ -45,24 +45,40 @@ export class QuestionsController {
   }
 
   @Patch(':id')
-  update(@Param('id', new ParseUUIDPipe()) id: string, @Body() input: UpdateQuestionDto, @CurrentUser() user: SessionUser) {
+  update(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: UpdateQuestionDto,
+    @CurrentUser() user: SessionUser,
+  ) {
     return this.questions.update(id, input, user.id);
   }
 
   @Post(':id/publish')
   @HttpCode(200)
-  publish(@Param('id', new ParseUUIDPipe()) id: string, @Body() _input: PublishQuestionDto, @CurrentUser() user: SessionUser) {
+  publish(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() _input: PublishQuestionDto,
+    @CurrentUser() user: SessionUser,
+  ) {
     return this.questions.publish(id, user.id);
   }
 
   @Post(':id/draft')
   @HttpCode(200)
-  openDraft(@Param('id', new ParseUUIDPipe()) id: string, @Body() _input: PublishQuestionDto, @CurrentUser() user: SessionUser) {
+  openDraft(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() _input: PublishQuestionDto,
+    @CurrentUser() user: SessionUser,
+  ) {
     return this.questions.openDraft(id, user.id);
   }
 
   @Get(':id/versions')
-  listVersions(@Param('id', new ParseUUIDPipe()) id: string, @Query() query: QuestionPaginationDto, @CurrentUser() user: SessionUser) {
+  listVersions(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() query: QuestionPaginationDto,
+    @CurrentUser() user: SessionUser,
+  ) {
     return this.questions.listVersions(id, query, user.id);
   }
 

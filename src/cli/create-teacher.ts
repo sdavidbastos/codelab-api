@@ -17,7 +17,11 @@ async function readInput(): Promise<unknown> {
       input += String(chunk);
       if (Buffer.byteLength(input) > 8192) throw new BadRequestException();
     }
-    try { return JSON.parse(input) as unknown; } catch { throw new BadRequestException(); }
+    try {
+      return JSON.parse(input) as unknown;
+    } catch {
+      throw new BadRequestException();
+    }
   }
 
   let muted = false;
@@ -33,32 +37,50 @@ async function readInput(): Promise<unknown> {
   async function secret(prompt: string): Promise<string> {
     const answer = rl.question(prompt, { signal: abort.signal });
     muted = true;
-    try { return await answer; } finally { muted = false; stdout.write('\n'); }
+    try {
+      return await answer;
+    } finally {
+      muted = false;
+      stdout.write('\n');
+    }
   }
   try {
     const name = await rl.question('Nome: ', { signal: abort.signal });
     const email = await rl.question('E-mail: ', { signal: abort.signal });
     const password = await secret('Senha (12 a 128 caracteres): ');
-    if (password !== await secret('Confirme a senha: ')) throw new BadRequestException();
+    if (password !== (await secret('Confirme a senha: '))) throw new BadRequestException();
     return { name, email, password };
-  } finally { rl.close(); }
+  } finally {
+    rl.close();
+  }
 }
 
 async function main(): Promise<void> {
   if (process.argv.length !== 2) throw new BadRequestException();
   const input: unknown = await readInput();
-  const dto: CreateUserDto = await createInputValidationPipe().transform(input, { type: 'body', metatype: CreateUserDto });
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: false, abortOnError: false });
+  const dto: CreateUserDto = await createInputValidationPipe().transform(input, {
+    type: 'body',
+    metatype: CreateUserDto,
+  });
+  const app = await NestFactory.createApplicationContext(AppModule, {
+    logger: false,
+    abortOnError: false,
+  });
   try {
     const user = await app.get(UsersService).createTeacher(dto);
     stdout.write(`${JSON.stringify(user)}\n`);
-  } finally { await app.close(); }
+  } finally {
+    await app.close();
+  }
 }
 
 void main().catch((error: unknown) => {
-  const message = error instanceof ConflictException ? 'E-mail já cadastrado. Nenhuma conta foi alterada.'
-    : error instanceof BadRequestException ? 'Dados inválidos. Verifique nome, e-mail e senha (12 a 128 caracteres).'
-    : 'Não foi possível criar o professor.';
+  const message =
+    error instanceof ConflictException
+      ? 'E-mail já cadastrado. Nenhuma conta foi alterada.'
+      : error instanceof BadRequestException
+        ? 'Dados inválidos. Verifique nome, e-mail e senha (12 a 128 caracteres).'
+        : 'Não foi possível criar o professor.';
   process.stderr.write(`${message}\n`);
   process.exitCode = 1;
 });

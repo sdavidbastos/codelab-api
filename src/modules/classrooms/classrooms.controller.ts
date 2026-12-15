@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { CurrentUser, SessionGuard, SessionRoles } from '../auth/session.guard.js';
 import type { SessionUser } from '../auth/auth-http.js';
 import { CreateClassroomDto, ListClassroomsDto, UpdateClassroomDto } from './classroom.dto.js';
@@ -27,7 +37,11 @@ export class ClassroomsController {
 
   @Patch(':id')
   @SessionRoles('TEACHER')
-  update(@Param('id', new ParseUUIDPipe()) id: string, @Body() input: UpdateClassroomDto, @CurrentUser() user: SessionUser) {
+  update(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() input: UpdateClassroomDto,
+    @CurrentUser() user: SessionUser,
+  ) {
     return this.classrooms.update(id, input, user.id);
   }
 }

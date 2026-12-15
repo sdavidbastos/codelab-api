@@ -24,8 +24,11 @@ export class EvaluationReconciler implements OnModuleDestroy {
   private running?: Promise<unknown>;
   private stopped = false;
 
-  constructor(config: ConfigService<ApiEnvironment, true>, private readonly store: AttemptExecutionStore,
-    private readonly execution: AttemptExecutionService) {
+  constructor(
+    config: ConfigService<ApiEnvironment, true>,
+    private readonly store: AttemptExecutionStore,
+    private readonly execution: AttemptExecutionService,
+  ) {
     this.intervalMs = config.get('EVALUATION_RECONCILER_MS', { infer: true }) ?? 0;
   }
 
@@ -45,7 +48,9 @@ export class EvaluationReconciler implements OnModuleDestroy {
     if (this.stopped) return;
     this.timer = setTimeout(() => {
       // A full batch means more runs are due: come back after one poll interval.
-      void this.tick().then(result => this.schedule(result.due >= RECONCILER_BATCH_RUNS ? POLL_INTERVAL_MS : this.intervalMs));
+      void this.tick().then((result) =>
+        this.schedule(result.due >= RECONCILER_BATCH_RUNS ? POLL_INTERVAL_MS : this.intervalMs),
+      );
     }, delayMs);
     this.timer.unref();
   }
@@ -66,13 +71,27 @@ export class EvaluationReconciler implements OnModuleDestroy {
       result.due = runIds.length;
       for (const runId of runIds) {
         if (this.stopped) break;
-        try { if (await this.execution.refreshRun(runId)) result.refreshed++; }
-        catch (error: unknown) { result.failed++; failure ??= error; }
+        try {
+          if (await this.execution.refreshRun(runId)) result.refreshed++;
+        } catch (error: unknown) {
+          result.failed++;
+          failure ??= error;
+        }
       }
-    } catch (error: unknown) { result.failed++; failure ??= error; }
+    } catch (error: unknown) {
+      result.failed++;
+      failure ??= error;
+    }
     if (failure !== undefined) {
-      this.logger.warn(JSON.stringify({ event: 'reconciler_failed', due: result.due, failed: result.failed,
-        error: errorName(failure), code: errorCode(failure) }));
+      this.logger.warn(
+        JSON.stringify({
+          event: 'reconciler_failed',
+          due: result.due,
+          failed: result.failed,
+          error: errorName(failure),
+          code: errorCode(failure),
+        }),
+      );
     }
     return result;
   }

@@ -1,11 +1,22 @@
-import { ArgumentsHost, Catch, HttpException, InternalServerErrorException, Logger } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  HttpException,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 
-interface RequestLike { method?: string; route?: { path?: unknown } }
-interface ResponseLike { setHeader(name: string, value: string): void }
+interface RequestLike {
+  method?: string;
+  route?: { path?: unknown };
+}
+interface ResponseLike {
+  setHeader(name: string, value: string): void;
+}
 type Fields = Record<string, unknown>;
 const fields = (value: unknown): Fields | undefined =>
-  typeof value === 'object' && value !== null ? value as Fields : undefined;
+  typeof value === 'object' && value !== null ? (value as Fields) : undefined;
 
 // Class and code only. Messages are never logged: database drivers may quote
 // stored values, and executor errors may echo source code or test input.
@@ -14,8 +25,13 @@ export function errorName(error: unknown): string {
   return /^[A-Za-z0-9_]{1,60}$/.test(name) ? name : 'Unknown';
 }
 export function errorCode(error: unknown): string | undefined {
-  for (let current = fields(error), depth = 0; current && depth < 3; current = fields(current.cause), depth++) {
-    if (typeof current.code === 'string' && /^[A-Z0-9_]{1,40}$/.test(current.code)) return current.code;
+  for (
+    let current = fields(error), depth = 0;
+    current && depth < 3;
+    current = fields(current.cause), depth++
+  ) {
+    if (typeof current.code === 'string' && /^[A-Z0-9_]{1,40}$/.test(current.code))
+      return current.code;
   }
   return undefined;
 }
@@ -36,17 +52,25 @@ export class ApiExceptionFilter extends BaseExceptionFilter {
     const request = http.getRequest<RequestLike>();
     const status = statusOf(exception);
     if (status >= 500 || status === 429) {
-      const cause = exception instanceof HttpException && exception.cause !== undefined ? exception.cause : exception;
+      const cause =
+        exception instanceof HttpException && exception.cause !== undefined
+          ? exception.cause
+          : exception;
       const entry = JSON.stringify({
-        event: status === 429 ? 'request_limited' : 'request_failed', method: request.method,
-        route: typeof request.route?.path === 'string' ? request.route.path : 'unmatched', status,
-        error: errorName(cause), code: errorCode(cause),
+        event: status === 429 ? 'request_limited' : 'request_failed',
+        method: request.method,
+        route: typeof request.route?.path === 'string' ? request.route.path : 'unmatched',
+        status,
+        error: errorName(cause),
+        code: errorCode(cause),
       });
-      if (status === 429) this.logger.warn(entry); else this.logger.error(entry);
+      if (status === 429) this.logger.warn(entry);
+      else this.logger.error(entry);
     }
     if (exception instanceof HttpException) {
       const retry = fields(exception.getResponse())?.retryAfterSeconds;
-      if (status === 429 && typeof retry === 'number') http.getResponse<ResponseLike>().setHeader('Retry-After', String(retry));
+      if (status === 429 && typeof retry === 'number')
+        http.getResponse<ResponseLike>().setHeader('Retry-After', String(retry));
       return super.catch(exception, host);
     }
     // Parser errors (413, malformed JSON) keep their generic client message;

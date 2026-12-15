@@ -30,15 +30,21 @@ describe('API HTTP foundation', () => {
   let databaseAvailable = true;
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [HttpTestModule] })
-      .overrideProvider(PrismaService).useValue({ isReady: async () => databaseAvailable }).compile();
+      .overrideProvider(PrismaService)
+      .useValue({ isReady: async () => databaseAvailable })
+      .compile();
     app = module.createNestApplication({ logger: false });
     configureHttp(app);
     await app.init();
   });
-  afterAll(async () => { await app?.close(); });
+  afterAll(async () => {
+    await app?.close();
+  });
 
   it('reports API liveness without claiming database or Judge0 readiness', async () => {
-    await request(app.getHttpServer()).get('/api/health').expect(200)
+    await request(app.getHttpServer())
+      .get('/api/health')
+      .expect(200)
       .expect({ status: 'ok', service: 'codelab-api' });
   });
   it('uses the /api prefix', async () => {
@@ -47,28 +53,43 @@ describe('API HTTP foundation', () => {
   it('does not fall back to an unvalidated development executor in test mode', () => {
     const original = process.env.JUDGE0_URL;
     process.env.JUDGE0_URL = 'http://private-development-executor:2358';
-    try { expect(app.get(ConfigService).get('JUDGE0_URL')).toBeUndefined(); }
-    finally { if (original === undefined) delete process.env.JUDGE0_URL; else process.env.JUDGE0_URL = original; }
+    try {
+      expect(app.get(ConfigService).get('JUDGE0_URL')).toBeUndefined();
+    } finally {
+      if (original === undefined) delete process.env.JUDGE0_URL;
+      else process.env.JUDGE0_URL = original;
+    }
   });
   it('reports readiness when the database provider succeeds (simulated)', async () => {
-    await request(app.getHttpServer()).get('/api/health/ready').expect(200)
+    await request(app.getHttpServer())
+      .get('/api/health/ready')
+      .expect(200)
       .expect({ status: 'ok', database: 'up' });
   });
   it('returns 503 for database failure while keeping liveness (simulated)', async () => {
     databaseAvailable = false;
     try {
-      await request(app.getHttpServer()).get('/api/health/ready').expect(503)
+      await request(app.getHttpServer())
+        .get('/api/health/ready')
+        .expect(503)
         .expect({ status: 'unavailable', database: 'down' });
       await request(app.getHttpServer()).get('/api/health').expect(200);
-    } finally { databaseAvailable = true; }
+    } finally {
+      databaseAvailable = true;
+    }
   });
   it('accepts a validated DTO', async () => {
-    await request(app.getHttpServer()).post('/api/validation-probe').send({ name: 'Olá' })
-      .expect(201).expect({ name: 'Olá' });
+    await request(app.getHttpServer())
+      .post('/api/validation-probe')
+      .send({ name: 'Olá' })
+      .expect(201)
+      .expect({ name: 'Olá' });
   });
   it('rejects undeclared fields instead of forwarding them', async () => {
-    await request(app.getHttpServer()).post('/api/validation-probe')
-      .send({ name: 'Aluno', role: 'TEACHER' }).expect(400);
+    await request(app.getHttpServer())
+      .post('/api/validation-probe')
+      .send({ name: 'Aluno', role: 'TEACHER' })
+      .expect(400);
   });
   it('rejects invalid field types', async () => {
     await request(app.getHttpServer()).post('/api/validation-probe').send({ name: 42 }).expect(400);

@@ -21,13 +21,23 @@ describe('Question transport (service simulated, no database/executor)', () => {
   };
   beforeAll(async () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideGuard(SessionGuard).useValue({ canActivate(context: ExecutionContext) {
-        context.switchToHttp().getRequest<AuthRequest>().auth = {
-          token: 'a'.repeat(64), tokenHash: 'b'.repeat(64), expiresAt: new Date(),
-          user: { id: '40000000-0000-4000-8000-000000000001', name: 'Synthetic teacher', email: 'teacher@example.test', role: 'TEACHER' },
-        };
-        return true;
-      } })
+      .overrideGuard(SessionGuard)
+      .useValue({
+        canActivate(context: ExecutionContext) {
+          context.switchToHttp().getRequest<AuthRequest>().auth = {
+            token: 'a'.repeat(64),
+            tokenHash: 'b'.repeat(64),
+            expiresAt: new Date(),
+            user: {
+              id: '40000000-0000-4000-8000-000000000001',
+              name: 'Synthetic teacher',
+              email: 'teacher@example.test',
+              role: 'TEACHER',
+            },
+          };
+          return true;
+        },
+      })
       .overrideProvider(PrismaService)
       .useValue({})
       .overrideProvider(QuestionsService)
@@ -108,11 +118,18 @@ describe('Question transport (service simulated, no database/executor)', () => {
   );
   it('accepts the largest valid question, above the 100 KB Express default', async () => {
     const largest = {
-      title: 'T'.repeat(160), statement: 'S'.repeat(20000), learningObjective: 'L'.repeat(2000),
-      inputDescription: 'I'.repeat(5000), outputDescription: 'O'.repeat(5000), constraints: 'C'.repeat(5000),
+      title: 'T'.repeat(160),
+      statement: 'S'.repeat(20000),
+      learningObjective: 'L'.repeat(2000),
+      inputDescription: 'I'.repeat(5000),
+      outputDescription: 'O'.repeat(5000),
+      constraints: 'C'.repeat(5000),
       starterCode: 'P'.repeat(20000),
       testCases: Array.from({ length: 20 }, (_, n) => ({
-        stdin: String(n).padEnd(10000, 'i'), expectedOutput: 'e'.repeat(10000), explanation: 'x'.repeat(2000), visibility: 'HIDDEN',
+        stdin: String(n).padEnd(10000, 'i'),
+        expectedOutput: 'e'.repeat(10000),
+        explanation: 'x'.repeat(2000),
+        visibility: 'HIDDEN',
       })),
     };
     expect(Buffer.byteLength(JSON.stringify(largest))).toBeGreaterThan(400 * 1024);
@@ -134,7 +151,9 @@ describe('Question transport (service simulated, no database/executor)', () => {
         testCases: [{ stdin: 'secret', expectedOutput: 'secret', visibility: 'HIDDEN' }],
       })
       .expect(201);
-    expect(received[0]).toMatchObject({ testCases: [{ stdin: 'secret', expectedOutput: 'secret', visibility: 'HIDDEN' }] });
+    expect(received[0]).toMatchObject({
+      testCases: [{ stdin: 'secret', expectedOutput: 'secret', visibility: 'HIDDEN' }],
+    });
   });
   it('validates PATCH fields independently and supports replacing cases with an empty draft', async () => {
     await request(app.getHttpServer())

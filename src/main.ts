@@ -20,6 +20,8 @@ async function bootstrap(): Promise<void> {
 
 void bootstrap().catch((error: unknown) => {
   const logger = new Logger('Bootstrap');
-  logger.error(error instanceof EnvironmentValidationError ? error.message : 'Não foi possível iniciar a API.');
+  logger.error(
+    error instanceof EnvironmentValidationError ? error.message : 'Não foi possível iniciar a API.',
+  );
   process.exitCode = 1;
 });

@@ -1,7 +1,12 @@
 import { Body, Controller, Get, HttpCode, Post, Req, Res, UseGuards } from '@nestjs/common';
 import type { ServerResponse } from 'node:http';
 import { AuthService } from './auth.service.js';
-import { clearSessionCookie, writeSessionCookie, type AuthRequest, type SessionContext } from './auth-http.js';
+import {
+  clearSessionCookie,
+  writeSessionCookie,
+  type AuthRequest,
+  type SessionContext,
+} from './auth-http.js';
 import { AnonymousSession, CurrentSession, SessionGuard } from './session.guard.js';
 import { LoginDto } from './login.dto.js';
 
@@ -20,8 +25,12 @@ export class AuthController {
   @HttpCode(200)
   @UseGuards(SessionGuard)
   @AnonymousSession()
-  async login(@Body() input: LoginDto, @CurrentSession() current: SessionContext,
-    @Req() request: AuthRequest, @Res({ passthrough: true }) response: ServerResponse) {
+  async login(
+    @Body() input: LoginDto,
+    @CurrentSession() current: SessionContext,
+    @Req() request: AuthRequest,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ) {
     const session = await this.auth.login(input, current, request);
     writeSessionCookie(response, session.token, session.expiresAt, this.auth.secureCookie);
     return this.auth.response(session);
@@ -29,12 +38,17 @@ export class AuthController {
 
   @Get('me')
   @UseGuards(SessionGuard)
-  me(@CurrentSession() session: SessionContext) { return this.auth.response(session); }
+  me(@CurrentSession() session: SessionContext) {
+    return this.auth.response(session);
+  }
 
   @Post('logout')
   @HttpCode(204)
   @UseGuards(SessionGuard)
-  async logout(@CurrentSession() session: SessionContext, @Res({ passthrough: true }) response: ServerResponse) {
+  async logout(
+    @CurrentSession() session: SessionContext,
+    @Res({ passthrough: true }) response: ServerResponse,
+  ) {
     await this.auth.logout(session);
     clearSessionCookie(response, this.auth.secureCookie);
   }

@@ -7,7 +7,8 @@ import { ExecutionsController } from './executions.controller.js';
 import { ExecutionsService } from './executions.service.js';
 
 @Module({
-  imports: [DatabaseModule, Judge0Module, AuthModule, RateLimitModule], controllers: [ExecutionsController],
+  imports: [DatabaseModule, Judge0Module, AuthModule, RateLimitModule],
+  controllers: [ExecutionsController],
   providers: [ExecutionsService],
 })
 export class ExecutionsModule {}

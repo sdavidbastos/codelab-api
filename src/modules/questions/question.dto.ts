@@ -15,7 +15,11 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { OutputComparisonPolicy, QuestionStatus, TestCaseVisibility } from '../../generated/prisma/client.js';
+import {
+  OutputComparisonPolicy,
+  QuestionStatus,
+  TestCaseVisibility,
+} from '../../generated/prisma/client.js';
 
 export class QuestionTestCaseDto {
   @ValidateIf((_object, value: unknown) => value !== undefined)
@@ -157,7 +161,9 @@ export class QuestionVersionParamsDto {
   @IsUUID()
   id!: string;
 
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' && /^[1-9]\d*$/.test(value) ? Number(value) : value)
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && /^[1-9]\d*$/.test(value) ? Number(value) : value,
+  )
   @IsInt()
   @Min(1)
   @Max(2147483647)

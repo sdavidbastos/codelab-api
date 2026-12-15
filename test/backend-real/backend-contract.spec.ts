@@ -36,21 +36,44 @@ describe('B14 complete HTTP flow with synthetic accounts and the real executor',
     app = undefined;
     await start();
   }
-  afterAll(async () => { await app?.close(); });
+  afterAll(async () => {
+    await app?.close();
+  });
 
   it('covers every public operation, privacy, retention across restart and real verdicts', async () => {
     const instance = await start();
-    try { await instance.get(Judge0Port).version(); }
-    catch { throw new Error('Judge0 is not reachable through judge0-test. Start the existing executor stack.'); }
+    try {
+      await instance.get(Judge0Port).version();
+    } catch {
+      throw new Error(
+        'Judge0 is not reachable through judge0-test. Start the existing executor stack.',
+      );
+    }
     const users = instance.get(UsersService);
-    const teacher: FlowCredentials = { email: `${randomUUID()}@b14.example`, password: randomBytes(18).toString('base64url') };
-    const otherTeacher: FlowCredentials = { email: `${randomUUID()}@b14.example`, password: randomBytes(18).toString('base64url') };
+    const teacher: FlowCredentials = {
+      email: `${randomUUID()}@b14.example`,
+      password: randomBytes(18).toString('base64url'),
+    };
+    const otherTeacher: FlowCredentials = {
+      email: `${randomUUID()}@b14.example`,
+      password: randomBytes(18).toString('base64url'),
+    };
     await users.createTeacher({ name: 'Synthetic B14 teacher', ...teacher });
     await users.createTeacher({ name: 'Synthetic B14 other teacher', ...otherTeacher });
 
-    const result = await backendContractFlow({ baseUrl: () => `http://127.0.0.1:${port}/api`, teacher, otherTeacher, restart });
+    const result = await backendContractFlow({
+      baseUrl: () => `http://127.0.0.1:${port}/api`,
+      teacher,
+      otherTeacher,
+      restart,
+    });
 
-    expect(result).toMatchObject({ passed: true, retainedAfterRestart: true, privateFeedbackProtected: true, writesRetried: false });
+    expect(result).toMatchObject({
+      passed: true,
+      retainedAfterRestart: true,
+      privateFeedbackProtected: true,
+      writesRetried: false,
+    });
     expect(result.operationsCovered).toBe(operations.size);
     // Counts only, no bodies, secrets or engine tokens.
     console.log(JSON.stringify({ check: 'B14 backend contract flow (real Judge0)', ...result }));

@@ -3,16 +3,29 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { AttemptExecutionService } from '../src/modules/attempts/attempt-execution.service.js';
 import { AttemptExecutionStore } from '../src/modules/attempts/attempt-execution.store.js';
-import { EvaluationReconciler, RECONCILER_BATCH_RUNS } from '../src/modules/attempts/evaluation-reconciler.js';
+import {
+  EvaluationReconciler,
+  RECONCILER_BATCH_RUNS,
+} from '../src/modules/attempts/evaluation-reconciler.js';
 
-function build(intervalMs: number, dueRuns: string[] | Error, refresh: (runId: string) => Promise<boolean>) {
+function build(
+  intervalMs: number,
+  dueRuns: string[] | Error,
+  refresh: (runId: string) => Promise<boolean>,
+) {
   const store = {
     expireStaleDispatches: jest.fn(async () => undefined),
-    dueRuns: jest.fn(async (_limit: number) => { if (dueRuns instanceof Error) throw dueRuns; return dueRuns; }),
+    dueRuns: jest.fn(async (_limit: number) => {
+      if (dueRuns instanceof Error) throw dueRuns;
+      return dueRuns;
+    }),
   };
   const execution = { refreshRun: jest.fn(refresh) };
-  const reconciler = new EvaluationReconciler(new ConfigService({ EVALUATION_RECONCILER_MS: intervalMs }),
-    store as unknown as AttemptExecutionStore, execution as unknown as AttemptExecutionService);
+  const reconciler = new EvaluationReconciler(
+    new ConfigService({ EVALUATION_RECONCILER_MS: intervalMs }),
+    store as unknown as AttemptExecutionStore,
+    execution as unknown as AttemptExecutionService,
+  );
   return { reconciler, store, execution };
 }
 
@@ -20,13 +33,21 @@ describe('R2 evaluation reconciler', () => {
   let warnings: string[];
   beforeEach(() => {
     warnings = [];
-    jest.spyOn(Logger.prototype, 'warn').mockImplementation((message: unknown) => { warnings.push(String(message)); });
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation((message: unknown) => {
+      warnings.push(String(message));
+    });
   });
-  afterEach(() => { jest.restoreAllMocks(); jest.useRealTimers(); });
+  afterEach(() => {
+    jest.restoreAllMocks();
+    jest.useRealTimers();
+  });
 
   it('expires stale dispatches, then refreshes due runs one at a time in the order given', async () => {
     const order: string[] = [];
-    const { reconciler, store, execution } = build(0, ['a', 'b', 'c'], async runId => { order.push(runId); return runId !== 'b'; });
+    const { reconciler, store, execution } = build(0, ['a', 'b', 'c'], async (runId) => {
+      order.push(runId);
+      return runId !== 'b';
+    });
     await expect(reconciler.tick()).resolves.toEqual({ due: 3, refreshed: 2, failed: 0 });
     expect(store.expireStaleDispatches).toHaveBeenCalledTimes(1);
     expect(store.dueRuns).toHaveBeenCalledWith(RECONCILER_BATCH_RUNS);
@@ -37,10 +58,19 @@ describe('R2 evaluation reconciler', () => {
 
   it('never throws: a failing run does not block the others and one line names only class and code', async () => {
     const failure = Object.assign(new Error('SELECT "sourceCode" secret-value'), { code: 'P1001' });
-    const { reconciler } = build(0, ['a', 'b', 'c'], async runId => { if (runId !== 'c') throw failure; return true; });
+    const { reconciler } = build(0, ['a', 'b', 'c'], async (runId) => {
+      if (runId !== 'c') throw failure;
+      return true;
+    });
     await expect(reconciler.tick()).resolves.toEqual({ due: 3, refreshed: 1, failed: 2 });
     expect(warnings).toHaveLength(1);
-    expect(JSON.parse(warnings[0])).toEqual({ event: 'reconciler_failed', due: 3, failed: 2, error: 'Error', code: 'P1001' });
+    expect(JSON.parse(warnings[0])).toEqual({
+      event: 'reconciler_failed',
+      due: 3,
+      failed: 2,
+      error: 'Error',
+      code: 'P1001',
+    });
     expect(warnings[0]).not.toContain('secret-value');
   });
 
@@ -66,7 +96,8 @@ describe('R2 evaluation reconciler', () => {
     let batches = [full, [] as string[]];
     const { reconciler, store } = build(5000, [], async () => true);
     store.dueRuns.mockImplementation(async () => batches.shift() ?? []);
-    reconciler.start(); reconciler.start(); // idempotent
+    reconciler.start();
+    reconciler.start(); // idempotent
     expect(jest.getTimerCount()).toBe(1);
     await jest.advanceTimersByTimeAsync(4999);
     expect(store.dueRuns).toHaveBeenCalledTimes(0);
@@ -87,13 +118,20 @@ describe('R2 evaluation reconciler', () => {
 
   it('waits for a running pass on shutdown and refreshes no further run after it', async () => {
     let release!: () => void;
-    const gate = new Promise<void>(resolve => { release = resolve; });
-    const { reconciler, execution } = build(0, ['a', 'b'], async () => { await gate; return true; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { reconciler, execution } = build(0, ['a', 'b'], async () => {
+      await gate;
+      return true;
+    });
     const pass = reconciler.tick();
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     let destroyed = false;
-    const shutdown = reconciler.onModuleDestroy().then(() => { destroyed = true; });
-    await new Promise(resolve => setImmediate(resolve));
+    const shutdown = reconciler.onModuleDestroy().then(() => {
+      destroyed = true;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
     expect(destroyed).toBe(false);
     release();
     await expect(pass).resolves.toMatchObject({ refreshed: 1 });

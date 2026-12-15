@@ -1,7 +1,5 @@
 export type DispatchResult =
-  | { kind: 'submitted'; token: string }
-  | { kind: 'rejected' }
-  | { kind: 'uncertain' };
+  { kind: 'submitted'; token: string } | { kind: 'rejected' } | { kind: 'uncertain' };
 
 // Internal engine data. Hidden-case output must never be passed directly to a
 // student response: a program can echo its own private stdin in any diagnostic.

@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { CurrentUser, SessionGuard, SessionRoles } from '../auth/session.guard.js';
 import type { SessionUser } from '../auth/auth-http.js';
 import { ActivityActionDto, CreateActivityDto, ListActivitiesDto } from './activity.dto.js';
@@ -12,12 +22,20 @@ export class ActivitiesController {
 
   @Post('classrooms/:classroomId/activities')
   @SessionRoles('TEACHER')
-  create(@Param('classroomId', new ParseUUIDPipe()) id: string, @Body() input: CreateActivityDto, @CurrentUser() user: SessionUser) {
+  create(
+    @Param('classroomId', new ParseUUIDPipe()) id: string,
+    @Body() input: CreateActivityDto,
+    @CurrentUser() user: SessionUser,
+  ) {
     return this.activities.create(id, input, user.id);
   }
 
   @Get('classrooms/:classroomId/activities')
-  list(@Param('classroomId', new ParseUUIDPipe()) id: string, @Query() query: ListActivitiesDto, @CurrentUser() user: SessionUser) {
+  list(
+    @Param('classroomId', new ParseUUIDPipe()) id: string,
+    @Query() query: ListActivitiesDto,
+    @CurrentUser() user: SessionUser,
+  ) {
     return this.activities.list(id, query, user);
   }
 
@@ -29,14 +47,22 @@ export class ActivitiesController {
   @Post('activities/:id/open')
   @SessionRoles('TEACHER')
   @HttpCode(200)
-  open(@Param('id', new ParseUUIDPipe()) id: string, @Body() _input: ActivityActionDto, @CurrentUser() user: SessionUser) {
+  open(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() _input: ActivityActionDto,
+    @CurrentUser() user: SessionUser,
+  ) {
     return this.activities.open(id, user.id);
   }
 
   @Post('activities/:id/close')
   @SessionRoles('TEACHER')
   @HttpCode(200)
-  close(@Param('id', new ParseUUIDPipe()) id: string, @Body() _input: ActivityActionDto, @CurrentUser() user: SessionUser) {
+  close(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() _input: ActivityActionDto,
+    @CurrentUser() user: SessionUser,
+  ) {
     return this.activities.close(id, user.id);
   }
 }

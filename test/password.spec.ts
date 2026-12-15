@@ -4,7 +4,9 @@ describe('Password hashing (real Node scrypt)', () => {
   const passwords = new PasswordService();
   const password = 'synthetic-password-123';
   let encoded: string;
-  beforeAll(async () => { encoded = await passwords.hash(password); });
+  beforeAll(async () => {
+    encoded = await passwords.hash(password);
+  });
 
   it('stores a versioned hash, never the plaintext password', () => {
     expect(encoded).toMatch(/^scrypt\$131072\$8\$1\$[a-f0-9]{32}\$[a-f0-9]{128}$/);
@@ -19,10 +21,12 @@ describe('Password hashing (real Node scrypt)', () => {
   it('uses a fresh random salt for the same password', async () => {
     expect(await passwords.hash(password)).not.toBe(encoded);
   });
-  it.each(['', 'plaintext', 'scrypt$999999999$8$1$invalid', 'scrypt$131072$8$1$00$00'])
-  ('rejects malformed hashes without trusting supplied cost parameters', async value => {
-    expect(await passwords.verify(password, value)).toBe(false);
-  });
+  it.each(['', 'plaintext', 'scrypt$999999999$8$1$invalid', 'scrypt$131072$8$1$00$00'])(
+    'rejects malformed hashes without trusting supplied cost parameters',
+    async (value) => {
+      expect(await passwords.verify(password, value)).toBe(false);
+    },
+  );
   it('preserves Unicode and leading/trailing spaces in passwords', async () => {
     const exact = '  soluçãoDeAlgoritmos🔐  ';
     const hash = await passwords.hash(exact);

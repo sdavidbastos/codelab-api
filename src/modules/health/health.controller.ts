@@ -5,7 +5,10 @@ import type { LivenessResponse } from './health.service.js';
 
 @Controller('health')
 export class HealthController {
-  constructor(private readonly health: HealthService, private readonly database: PrismaService) {}
+  constructor(
+    private readonly health: HealthService,
+    private readonly database: PrismaService,
+  ) {}
 
   @Get()
   getLiveness(): LivenessResponse {
@@ -14,7 +17,7 @@ export class HealthController {
 
   @Get('ready')
   async getReadiness(): Promise<{ status: 'ok'; database: 'up' }> {
-    if (!await this.database.isReady()) {
+    if (!(await this.database.isReady())) {
       throw new ServiceUnavailableException({ status: 'unavailable', database: 'down' });
     }
     return { status: 'ok', database: 'up' };
