@@ -87,12 +87,14 @@ Com R1–R3 concluídas, a B15 fechou a lista (revisão da R3 incluída).
 
 **Próxima tarefa do backend: nenhuma na lista B** (B03 continua adiada). O
 usuário decide a próxima etapa. A F06 e a F07 entregaram no `codelab-web` o
-envio e a avaliação do aluno e o acompanhamento do professor. Todas as telas do
-caminho da T21 existem; falta a validação do fluxo completo pela interface.
-Também aguardam decisão do usuário:
-o prazo de retenção da prática (`CodeExecution`) e a retirada formal do Rails,
-esta só depois da T21. Não declarar validação de experiência/T21 apenas pelo
-contrato ou pelos testes da API.
+envio e a avaliação do aluno e o acompanhamento do professor, e a **T21 foi
+validada pela interface** com dados sintéticos (ver [Validação T21](#validação-t21)).
+Aguardam decisão do usuário:
+- o prazo de retenção da prática (`CodeExecution`);
+- a retirada formal do Rails, que dependia da T21 e agora pode ser decidida;
+- as duas observações de uso registradas na T21.
+
+A T21 não é evidência de usabilidade ou aprendizagem: o estudo com pessoas é a T23.
 
 ## Fluxo mínimo de avaliação planejado
 
@@ -150,7 +152,7 @@ F06 integra as rotas B11–B13 à página da atividade:
 
 São 100 testes simulados e um fluxo real com API/PostgreSQL descartáveis e o
 Judge0 ativo (seis execuções sintéticas). [Guia local](../../../codelab-web/docs/F06_ENVIO_AVALIACAO.md).
-Ainda não inclui a tela de acompanhamento do professor; a T21 continua pendente.
+Ainda não incluía a tela de acompanhamento do professor (F07).
 
 ## Interface F07
 
@@ -162,5 +164,31 @@ F07 integra as consultas docentes B13/R2 à página da atividade:
 
 Só consulta (GET), sem polling nem POST. São 109 testes simulados, e o fluxo
 real da F06 agora termina com o professor acompanhando pela interface.
-[Guia local](../../../codelab-web/docs/F07_ACOMPANHAMENTO.md). Todas as telas do
-caminho da T21 existem; a validação da T21 continua pendente.
+[Guia local](../../../codelab-web/docs/F07_ACOMPANHAMENTO.md). Com ela, todas as
+telas do caminho da T21 passaram a existir.
+
+## Validação T21
+
+Em 15/12/2026, `npm run test:t21:real` (no `codelab-web`) repetiu pela interface
+o cenário do §7 de `MVP_E_ARQUITETURA.md`. Usou a bateria da T05 (2 casos
+públicos e 8 ocultos), com API/PostgreSQL descartáveis e o Judge0 real por HTTP,
+sem interceptar rotas. Passou em duas execuções seguidas (71 s cada; 4 tentativas
+e 40 execuções sintéticas por execução).
+
+Foram verificados:
+- publicação, turma e atividade pela interface;
+- envio simultâneo: A 10/10 (100%) e B "candidato zero" 7/10 (70%);
+- ocultos ausentes da página, do armazenamento e do JSON do aluno;
+- acompanhamento com 2 de 2 participantes e 50% de aprovação entre avaliados;
+- acesso cruzado: colega, aluno sem matrícula e professora de outra turma
+  bloqueados na interface, e sete sondagens HTTP com 403/404;
+- motor inacessível no envio: código preservado, sem percentual, sem contar como
+  erro, e retomada da mesma tentativa;
+- motor inacessível durante a avaliação: em andamento, fora da aprovação, e
+  concluída depois;
+- reinício da API com sessões e resultados preservados;
+- encerramento com histórico mantido e `POST` recusado com 409.
+
+A falha operacional definitiva, a confirmação perdida, a carga de 40/80 alunos,
+o reconciliador e o backup ficaram com evidência simulada ou só da API.
+[Registro](../../../codelab-web/docs/T21_VALIDACAO.md).
