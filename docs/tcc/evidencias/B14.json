@@ -1,0 +1,81 @@
+{
+  "task": "B14 — contrato público e integração de backend",
+  "date": "2026-12-15",
+  "repository": "codelab-api",
+  "baseCommits": {
+    "api": "9d627e7",
+    "web": "59c063d"
+  },
+  "checks": {
+    "prismaGenerateTypecheckBuildDocker": "passed",
+    "fastTests": {
+      "command": "./scripts/api test",
+      "passed": 521,
+      "suites": 20,
+      "newB14Tests": 8,
+      "network": "none during Jest"
+    },
+    "databaseIntegration": {
+      "command": "./scripts/api test-db",
+      "passed": 212,
+      "suites": 12,
+      "newB14Tests": 0,
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only",
+      "cleanup": "temporary stack removed"
+    },
+    "backendRealFlow": {
+      "command": "./scripts/test-backend-real",
+      "passed": true,
+      "operationsCovered": 41,
+      "documentedOperations": 41,
+      "httpRequests": 131,
+      "educationalAttempts": 4,
+      "engineExecutions": 9,
+      "responsesValidatedAgainstStrictSchemas": true,
+      "apiRestartedMidFlow": "in-process app close and new instance on a new port",
+      "executor": "existing Judge0 through disposable judge0-test HTTP proxy; no executor DB/Redis/network access",
+      "cleanup": "temporary stack and credentials removed; Judge0 containers stopped again"
+    },
+    "contractArtifacts": {
+      "contractsCheck": "passed",
+      "isolatedConsumerPackage": "passed",
+      "version": "0.1.0"
+    },
+    "web": {
+      "typecheck": "passed",
+      "prettierCheck": "passed",
+      "nginxConfigTest": "passed",
+      "playwright": "not executed; no Node/Chromium on host"
+    },
+    "remoteCI": "not executed"
+  },
+  "covered": [
+    "every controller route documented exactly once in OpenAPI 3.1, no invented routes",
+    "strict response schemas, nullable incomplete percentages, private fields rejected, cookie and CSRF security per operation",
+    "generated JSON/TypeScript artifacts in sync with the source and consumable by an isolated package consumer",
+    "largest valid question accepted above the former 100 KB body limit; bodies above 1 MB rejected with sanitized 413 before validation",
+    "complete HTTP flow with synthetic accounts and real verdicts: accepted, wrong answer, echoed input and runtime error",
+    "hidden case values absent from preview, activity and student results even when the program echoes its input; private feedback only for the author",
+    "idempotent registration, conflicting code 409, concurrent dispatch, missing CSRF 403, extra query 400, cross-access 404",
+    "results retained and completed after an API restart using only PostgreSQL state",
+    "revocation/reactivation, closing blocks new attempts, own/teacher history, progress universe and anonymous practice"
+  ],
+  "dataAndOperations": {
+    "newDatabaseMigrations": 0,
+    "dependencyChanges": "ajv, ajv-formats and openapi-typescript as dev dependencies",
+    "developmentDatabaseUsedForTests": false,
+    "developmentServicesStartedOrUpdated": "existing Judge0 containers started for the real flow and stopped afterwards; no rebuild",
+    "existingVolumesPreserved": true,
+    "frontendChanged": "nginx client_max_body_size 1m and a 413 message",
+    "judge0SourceChanged": false,
+    "realEngineExecutionsCreated": 9,
+    "remotePublished": false
+  },
+  "limits": [
+    "OpenAPI is maintained by hand alongside class-validator DTOs; input-field drift is detected only when exercised",
+    "the restart is an in-process application restart, not an operating-system process restart",
+    "operational engine failures are covered by B12/B13 integrations with a simulated Judge0, not provoked in the real flow",
+    "review findings of 2026-12-15 (proxy IP rate limit, executor usage quotas, logging, undispatched attempts in progress, classroom locks) remain pending",
+    "synthetic tests do not prove sandbox isolation, learning, authorship or official grading"
+  ]
+}

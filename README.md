@@ -8,7 +8,7 @@ F03–F05 integra esses recursos em `../codelab-web`; a prática livre mantém s
 exemplos independentes.
 
 O MVP usa HTTP direto ao Judge0, sem Redis/BullMQ ou worker próprios.
-B01/B02/B04–B13 e E01 estão prontas; próxima tarefa: **B14 — contrato público e integração**.
+B01/B02/B04–B14 e E01 estão prontas; próxima tarefa: **R1 — prontidão para sala** (ajustes da revisão de 15/12), depois **B15 — CI e operação**.
 B10 completa o transporte em lote, sem acrescentar envio avaliativo público.
 B11 registra tentativas/rodadas, B12 despacha/consulta e B13 consolida resultados, feedback e acompanhamento autorizado.
 
@@ -334,3 +334,22 @@ ativo, incluindo quem não enviou. Os indicadores declaram universo, janela e
 denominadores; paginação/filtro de categoria não mudam esses denominadores.
 São consultas do estado persistido, sem enviar/consultar código no Judge0.
 [Contrato, critérios e evidências B13](docs/tcc/B13_CONSOLIDACAO_CONSULTAS.md).
+
+## Contrato público e fluxo integrado — B14
+
+`GET /api/openapi.json` serve o contrato OpenAPI 3.1. Os artefatos do pacote local
+`@codelab/api-contract` (somente tipos) ficam em `contracts/`:
+
+```bash
+npm run contracts:generate   # build + openapi.json/index.d.ts
+npm run contracts:check      # falha se os artefatos divergirem da fonte
+npm run contracts:verify     # empacota e compila um consumidor isolado
+./scripts/test-backend-real  # fluxo HTTP completo com o Judge0 real (opt-in)
+```
+
+O último comando exige o Judge0 já iniciado, sobe PostgreSQL descartável e um
+proxy HTTP descartável até o executor, e **cria nove execuções sintéticas
+reais**. Valida as 41 operações contra o contrato, inclusive após reinício da
+API. Não usa o banco ou as credenciais de desenvolvimento; não faz parte dos
+testes normais/CI. O corpo JSON aceita até 1 MB.
+[Contrato e evidências B14](docs/tcc/B14_CONTRATO_INTEGRACAO.md).

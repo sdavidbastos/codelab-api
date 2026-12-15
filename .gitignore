@@ -8,3 +8,4 @@ coverage/
 .npmrc
 *.tsbuildinfo
 src/generated/
+artifacts/

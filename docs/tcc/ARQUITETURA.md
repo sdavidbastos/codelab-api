@@ -78,7 +78,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04–B13 concluídas, B03 adiada, próxima B14 (contrato e integração). A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04–B14 concluídas, B03 adiada; seguem os ajustes R1–R3 da revisão de 15/12 e a B15. A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -233,3 +233,17 @@ reconstrução de estados históricos arbitrários.
 B11 grava o instante de aceitação após a validação sob bloqueio, preservando a
 janela mesmo se a transação tiver começado antes de esperar. Não há migração
 nova. [Contrato e evidências B13](B13_CONSOLIDACAO_CONSULTAS.md).
+
+## Contrato público e integração — B14
+
+`ContractsModule` serve o OpenAPI 3.1 mantido em `openapi.ts`, independente de
+Prisma. Os artefatos `@codelab/api-contract` (JSON + tipos gerados) são
+verificados contra a fonte e por um consumidor isolado; nenhum checkout importa
+fontes do outro. Um teste de inventário garante que toda rota real está
+documentada uma vez. O corpo JSON aceita até 1 MB, igual ao proxy web.
+
+O fluxo `scripts/test-backend-real` exercita as 41 operações por HTTP com banco
+descartável e o Judge0 real atrás de um proxy HTTP descartável, validando cada
+resposta contra o schema estrito, inclusive após reinício da API. A revisão de
+15/12 deixou ajustes de limites, cotas, logs e concorrência antes da B15.
+[Contrato e evidências B14](B14_CONTRATO_INTEGRACAO.md).

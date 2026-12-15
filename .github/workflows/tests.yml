@@ -18,7 +18,9 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run db:generate
       - run: npm run check
-      - run: bash -n scripts/api scripts/test-api-db scripts/test-judge0-real infra/postgres/init-app.sh
-      - run: node --check scripts/test-judge0-real.mjs
+      - name: Public contract artifacts match the source
+        run: npm run contracts:check && npm run contracts:verify
+      - run: bash -n scripts/api scripts/test-api-db scripts/test-judge0-real scripts/test-backend-real infra/postgres/init-app.sh
+      - run: for script in scripts/test-judge0-real.mjs scripts/contracts.mjs scripts/verify-contract-package.mjs; do node --check "$script"; done
       - name: Prisma integration with disposable PostgreSQL
         run: ./scripts/api test-db

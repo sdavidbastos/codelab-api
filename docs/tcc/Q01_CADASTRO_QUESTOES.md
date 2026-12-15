@@ -51,8 +51,10 @@ Nenhuma chamada a Judge0 é necessária para cadastrar ou publicar conteúdo.
 - Entradas/esperados vazios e espaços são preservados. Null não substitui string
   vazia. Entradas exatamente duplicadas são rejeitadas para evitar casos repetidos
   ou gabaritos contraditórios; não há normalização silenciosa da entrada.
-- O corpo JSON completo permanece sujeito ao limite HTTP de aproximadamente
-  100 KB do backend; os máximos individuais não ampliam esse limite total.
+- O corpo JSON completo é limitado a 1 MB (`JSON_BODY_LIMIT`, mesmo valor do
+  `client_max_body_size` do proxy web), o que cobre a maior questão válida pelos
+  máximos individuais (~500 KB de texto) com folga para escape JSON e UTF-8.
+  Acima disso a API responde 413 antes da validação.
 
 Um rascunho pode não ter casos. Para publicar, precisa de pelo menos um.
 Questão publicada não pode ser alterada/excluída por essas rotas. Não existe

@@ -106,6 +106,26 @@ describe('Question transport (service simulated, no database/executor)', () => {
       expect(received).toHaveLength(0);
     },
   );
+  it('accepts the largest valid question, above the 100 KB Express default', async () => {
+    const largest = {
+      title: 'T'.repeat(160), statement: 'S'.repeat(20000), learningObjective: 'L'.repeat(2000),
+      inputDescription: 'I'.repeat(5000), outputDescription: 'O'.repeat(5000), constraints: 'C'.repeat(5000),
+      starterCode: 'P'.repeat(20000),
+      testCases: Array.from({ length: 20 }, (_, n) => ({
+        stdin: String(n).padEnd(10000, 'i'), expectedOutput: 'e'.repeat(10000), explanation: 'x'.repeat(2000), visibility: 'HIDDEN',
+      })),
+    };
+    expect(Buffer.byteLength(JSON.stringify(largest))).toBeGreaterThan(400 * 1024);
+    await request(app.getHttpServer()).post('/api/questions').send(largest).expect(201);
+    expect(received).toHaveLength(1);
+  });
+  it('rejects bodies above the 1 MB limit with 413, before validation and the service', async () => {
+    await request(app.getHttpServer())
+      .post('/api/questions')
+      .send({ ...valid, statement: 'S'.repeat(1024 * 1024) })
+      .expect(413);
+    expect(received).toHaveLength(0);
+  });
   it('accepts hidden cases in teacher authoring after B08', async () => {
     await request(app.getHttpServer())
       .post('/api/questions')

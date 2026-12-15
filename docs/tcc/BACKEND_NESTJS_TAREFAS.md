@@ -4,9 +4,9 @@ Data: 7 de novembro de 2026. Orientação do usuário: começar pelo backend e e
 
 O React fica para sua etapa própria. O backend está em `codelab-api`, com Git/lockfile/Docker/CI próprios; o executor permanece em `judge0`. A separação foi solicitada após a B01. Isso não declara concluída toda a transição de produto. Os serviços Rails existentes permanecem recuperáveis durante a substituição.
 
-**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05/B06/B07/B08/B09/B10/B11/B12/B13 concluídas; ordem restante: **B14 → B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
+**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05/B06/B07/B08/B09/B10/B11/B12/B13/B14 concluídas; restam os **ajustes da revisão de 15/12** (R1–R3, abaixo) e a **B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
 
-**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01 e B05–B13 entregues; a próxima tarefa é B14.
+**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01 e B05–B14 entregues; seguem os ajustes da revisão e a B15.
 
 ## Ordem de execução
 
@@ -47,17 +47,36 @@ B14 não exige o frontend pronto nem conclui sozinha a validação de experiênc
 - [x] **B11 — concluída.** Registro idempotente de código/atividade/versão/matrícula, rodada inicial e todos os casos em transação; FKs compostas, imutabilidade e consulta por ID autorizada sem dados ocultos/tokens. **419 testes rápidos + 160 integrações aprovados**. [Contrato e evidências](B11_TENTATIVAS_RODADAS.md). Sem despacho ou consolidação.
 - [x] **B12 — concluída.** Despacho explícito por rodada com reserva durável antes do HTTP, tokens parciais independentes, consultas limitadas/persistidas e incerteza sem reenvio. Resumo operacional autorizado sem dados ocultos/percentual. **445 testes rápidos + 189 integrações aprovados**, com Judge0 HTTP simulado nesta fatia. [Contrato e evidências](B12_ENVIO_CONSULTA.md).
 - [x] **B13 — concluída.** Consolidação T05 por manifesto, percentual final nullable, projeções público/autor, histórico próprio/docente paginado e progresso por última tentativa elegível/rodada, com N/S/C/P/F/A explícitos. **513 testes rápidos + 212 integrações aprovados**; sem migração nova. [Contrato e evidências](B13_CONSOLIDACAO_CONSULTAS.md).
-- [ ] **B14–B15 — pendentes.** Serão detalhadas/implementadas na ordem acima, com revisão da entrega anterior.
+- [x] **B14 — concluída.** OpenAPI 3.1 com inventário de rotas e schemas estritos, artefatos `@codelab/api-contract` verificados, limite JSON de 1 MB e fluxo HTTP completo com contas sintéticas, banco descartável e **Judge0 real** (41/41 operações, reinício, privacidade dos ocultos). **521 testes rápidos + 212 integrações + fluxo real aprovados**; sem migração nova. [Contrato e evidências](B14_CONTRATO_INTEGRACAO.md).
+- [ ] **B15 — pendente.** Após os ajustes R1–R3 da revisão, com revisão da entrega anterior.
 
 B10 completa o transporte; B11 registra tentativas; B12 despacha/consulta; B13
 consolida e apresenta resultados/histórico/indicadores autorizados. A prática
 anônima continua independente. As telas React de envio/avaliação são etapa própria.
 
-**Próxima tarefa do backend: B14 — contrato público e integração de backend.**
-Formalizar contratos consumíveis pelo React (OpenAPI/artefato versionado) e
-validar o fluxo completo HTTP com contas sintéticas, acesso cruzado, ocultos,
-retomada e falhas, distinguindo motor simulado de execução real. Não declarar
-validação de experiência/T21 apenas pelo contrato ou pelos testes da API.
+## Ajustes da revisão de 15 de dezembro de 2026
+
+A revisão arquitetural de B01–B14 levantou pontos a resolver antes da B15, uma
+fatia por vez:
+
+- **R1 — prontidão para sala.** Limite de login/bootstrap pelo IP real atrás do
+  proxy (`trust proxy` configurável; hoje todos os alunos compartilham o IP do
+  nginx/Vite), limites em `POST /users` e `POST /executions`, cota de
+  tentativas/rodadas por aluno e filtro de exceção global com logs estruturados
+  sem código, gabaritos ou tokens. Decisões do usuário: política da cota
+  (sugestão: uma rodada em andamento e 30 s entre envios) e prática E01 fora de
+  localhost (exigir login ou desativar).
+- **R2 — progresso e concorrência.** Tentativa registrada e nunca despachada não
+  pode esconder a anterior no progresso docente; registro/despacho com `FOR SHARE`
+  em turma/atividade e replay idempotente em vez de 503; teste de carga com cerca
+  de 40 alunos. Decisão do usuário: atualização sem o navegador do aluno
+  (disparada pelo professor ou reconciliador leve em processo).
+- **R3 — manutenção (pode integrar a B15).** ESLint/Prettier na API, remoção de
+  `compareTextOutput` (código morto com regex quadrática), máquina de estados de
+  `CaseResult` centralizada e status do projeto num único lugar.
+
+**Próxima tarefa do backend: R1 — prontidão para sala.** Não declarar validação
+de experiência/T21 apenas pelo contrato ou pelos testes da API.
 
 ## Fluxo mínimo de avaliação planejado
 
@@ -67,7 +86,7 @@ validação de experiência/T21 apenas pelo contrato ou pelos testes da API.
 4. Fechar a página interrompe o polling, mas o Judge0 continua as execuções já aceitas. A atualização no banco educacional ocorre na próxima consulta; não há processamento automático em background no NestJS.
 5. Se a API cair durante o envio e a aceitação ficar incerta, registrar essa condição e permitir ação explícita do usuário; não repetir POST automaticamente. Tokens já salvos permitem consultas após reinício. Falha operacional não vira resposta errada.
 
-B11–B13 entregam registro, transporte, consolidação e consultas no backend; a interface de avaliação e a validação integrada B14 continuam pendentes. Filas, outbox e recuperação automática de envios ficam para evolução posterior.
+B11–B13 entregam registro, transporte, consolidação e consultas no backend; B14 validou o fluxo integrado por HTTP com o motor real; a interface de avaliação continua pendente. Filas, outbox e recuperação automática de envios ficam para evolução posterior.
 
 ## Base da B01
 

@@ -1,0 +1,27 @@
+# Opt-in B14 flow, layered on compose.api-test.yml (disposable db-test). Only
+# scripts/test-backend-real supplies the project name and disposable credentials.
+services:
+  judge0-test:
+    image: nginx:stable-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311
+    environment:
+      CODELAB_JUDGE0_UPSTREAM: "${CODELAB_JUDGE0_UPSTREAM:-http://tcc-judge0-server-1:2358}"
+    volumes:
+      - ./judge0-test-proxy.conf.template:/etc/nginx/templates/default.conf.template:ro
+    networks: [default, judge0]
+  backend-real:
+    image: tcc-nest-api:test
+    environment:
+      NODE_ENV: test
+      TEST_DATABASE_URL: "postgresql://codelab_test:${TEST_DB_PASSWORD:?Test runner required}@db-test:5432/codelab_nest_test"
+      TEST_JUDGE0_URL: http://judge0-test:8080
+    working_dir: /workspace
+    command: ["sh", "-c", "npm run db:deploy && npm run test:backend:real"]
+    depends_on:
+      db-test:
+        condition: service_healthy
+      judge0-test:
+        condition: service_started
+networks:
+  judge0:
+    external: true
+    name: "${CODELAB_JUDGE0_NETWORK:-tcc-judge0_default}"

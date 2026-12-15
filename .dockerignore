@@ -11,3 +11,6 @@ src/generated
 docs
 *.md
 *.tsbuildinfo
+artifacts
+
+!contracts/README.md

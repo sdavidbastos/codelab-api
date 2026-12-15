@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# B14 opt-in check: complete HTTP flow with synthetic accounts, a disposable
+# PostgreSQL (tmpfs) and the existing Judge0 through a disposable HTTP proxy.
+# Creates nine small synthetic executions in the engine. Never uses .local,
+# the development database or inherited DATABASE_URL/executor credentials.
+set -euo pipefail
+codelab_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$codelab_root"
+codelab_real_network="${CODELAB_JUDGE0_NETWORK:-tcc-judge0_default}"
+if ! docker network inspect "$codelab_real_network" >/dev/null 2>&1; then
+    printf 'Start the existing Judge0 stack before this explicit real-execution check.\n' >&2
+    exit 1
+fi
+command -v openssl >/dev/null || { printf 'Install openssl to generate disposable credentials.\n' >&2; exit 1; }
+umask 077
+test_config="$(mktemp /tmp/tcc-nest-backend-real.XXXXXX)"
+test_project="tcc-nest-backend-real-$$"
+{
+    printf 'TEST_DB_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+    printf 'TEST_DB_PASSWORD=%s\n' "$(openssl rand -hex 24)"
+} > "$test_config"
+compose_test() {
+    docker compose --project-name "$test_project" --env-file "$test_config" \
+        -f infra/compose.api-test.yml -f infra/compose.backend-real.yml "$@"
+}
+cleanup() {
+    local result=$?
+    trap - EXIT
+    if compose_test down --remove-orphans; then
+        rm -f -- "$test_config"
+    else
+        printf 'Cleanup failed. Private config retained at %s; project %s\n' "$test_config" "$test_project" >&2
+        result=1
+    fi
+    exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+docker build --target test -t tcc-nest-api:test -f Dockerfile .
+compose_test up -d --wait db-test judge0-test
+compose_test run --rm backend-real
