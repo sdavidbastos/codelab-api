@@ -86,21 +86,22 @@ fatia por vez:
 Com R1–R3 concluídas, a B15 fechou a lista (revisão da R3 incluída).
 
 **Próxima tarefa do backend: nenhuma na lista B** (B03 continua adiada). O
-usuário decide a próxima etapa. O passo que falta para a T21 é a interface
-React de envio/avaliação em `codelab-web`. Também aguardam decisão do usuário:
+usuário decide a próxima etapa. A F06 entregou no `codelab-web` o envio e a
+avaliação do aluno. Para a T21 faltam a tela de acompanhamento do professor e a
+validação do fluxo completo pela interface. Também aguardam decisão do usuário:
 o prazo de retenção da prática (`CodeExecution`) e a retirada formal do Rails,
 esta só depois da T21. Não declarar validação de experiência/T21 apenas pelo
 contrato ou pelos testes da API.
 
 ## Fluxo mínimo de avaliação planejado
 
-1. O cliente registra código via POST B11 com requestId. O servidor autentica, verifica vínculo/atividade e registra tentativa/rodada/casos no PostgreSQL. A interface React desse fluxo ainda está pendente.
+1. O cliente registra código via POST B11 com requestId. O servidor autentica, verifica vínculo/atividade e registra tentativa/rodada/casos no PostgreSQL. A F06 integra esse fluxo no React.
 2. O cliente solicita POST `/api/attempts/:id/dispatch`. NestJS reserva o despacho, envia o lote ao Judge0 por HTTP fora da transação e guarda tokens internamente antes de responder, sem aguardar a conclusão das execuções.
 3. O cliente consulta GET `/api/attempts/:id/evaluation`; NestJS limita a frequência no PostgreSQL, consulta tokens conhecidos, persiste e devolve resumo operacional autorizado. GET `/api/attempts/:id/results` apresenta consolidação e feedback B13, sem novo HTTP ao motor.
 4. Fechar a página interrompe o polling, mas o Judge0 continua as execuções já aceitas. Desde a R2, o reconciliador em processo (`EVALUATION_RECONCILER_MS`) consulta as rodadas pendentes com a mesma reserva da consulta do aluno e grava os resultados; ele nunca despacha nem repete POST.
 5. Se a API cair durante o envio e a aceitação ficar incerta, registrar essa condição e permitir ação explícita do usuário; não repetir POST automaticamente. Tokens já salvos permitem consultas após reinício. Falha operacional não vira resposta errada.
 
-B11–B13 entregam registro, transporte, consolidação e consultas no backend; B14 validou o fluxo integrado por HTTP com o motor real; a interface de avaliação continua pendente. Filas, outbox e recuperação automática de envios ficam para evolução posterior.
+B11–B13 entregam registro, transporte, consolidação e consultas no backend; B14 validou o fluxo integrado por HTTP com o motor real; a F06 integra o envio e o resultado do aluno no React, e o acompanhamento do professor ainda não tem tela. Filas, outbox e recuperação automática de envios ficam para evolução posterior.
 
 ## Base da B01
 
@@ -137,3 +138,15 @@ rascunho, abertura/encerramento e leitura discente com projeção pública. São
 85 testes simulados e um fluxo real com API/PostgreSQL descartáveis; commit
 frontend `59c063d`. [Guia local](../../../codelab-web/docs/F05_ATIVIDADES.md).
 Ainda não inclui envio de soluções, tentativas ou avaliação.
+
+## Interface F06
+
+F06 integra as rotas B11–B13 à página da atividade:
+- envio do aluno com `requestId`, sem POST automático repetido;
+- envio para avaliação e polling com prazo;
+- resultado consolidado só com casos públicos;
+- histórico próprio.
+
+São 100 testes simulados e um fluxo real com API/PostgreSQL descartáveis e o
+Judge0 ativo (seis execuções sintéticas). [Guia local](../../../codelab-web/docs/F06_ENVIO_AVALIACAO.md).
+Ainda não inclui a tela de acompanhamento do professor; a T21 continua pendente.
