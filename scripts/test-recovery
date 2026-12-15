@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# B15 opt-in check: rebuilds a disposable copy of the development stack from the sources with
+# the same ./scripts/api commands and proves the recovery path: init → up → synthetic data over
+# HTTP → backup → total loss (volume and configuration) → restore with new credentials → same
+# data, sessions and migrations; a damaged dump is refused without touching the data. Own
+# Compose project, configuration, images and an ephemeral port; never reads .local nor touches
+# the development stack, Judge0 or Rails. Prints identifiers, counts and digests only.
+set -euo pipefail
+codelab_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$codelab_root"
+command -v openssl >/dev/null || { printf 'Install openssl to generate disposable credentials.\n' >&2; exit 1; }
+umask 077
+work="$(mktemp -d /tmp/tcc-nest-recovery.XXXXXX)"
+export CODELAB_API_PROJECT="tcc-nest-recovery-$$"
+export CODELAB_API_ENV_FILE="$work/nest-api.env"
+export CODELAB_BACKUP_DIR="$work/backups"
+export CODELAB_API_IMAGE="$CODELAB_API_PROJECT"
+export CODELAB_API_HTTP_PORT=0     # ephemeral host port: never collides with the dev API
+export CODELAB_JUDGE0_NETWORK=     # no executor: attempts are registered, never dispatched
+printf 'CODELAB_DB_ADMIN_PASSWORD=unused\nCODELAB_DB_PASSWORD=unused\n' > "$work/placeholder.env"
+compose_copy() {
+    # The placeholders only satisfy interpolation while the configuration is absent.
+    local env_file="$CODELAB_API_ENV_FILE"
+    [[ -f "$env_file" ]] || env_file="$work/placeholder.env"
+    docker compose --project-name "$CODELAB_API_PROJECT" --env-file "$env_file" -f infra/compose.api.yml "$@"
+}
+cleanup() {
+    local result=$?
+    trap - EXIT
+    if compose_copy down --volumes --remove-orphans; then
+        docker image rm "$CODELAB_API_IMAGE:local" "$CODELAB_API_IMAGE:migrate" >/dev/null 2>&1 || true
+        rm -rf -- "$work"
+    else
+        printf 'Cleanup failed. Private files retained at %s; project %s\n' "$work" "$CODELAB_API_PROJECT" >&2
+        result=1
+    fi
+    exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+step() { printf '\n== %s\n' "$*"; }
+migrations_current() {
+    local status
+    status="$(./scripts/api db-status)"
+    [[ "$status" == *'Database schema is up to date'* ]] || { printf '%s\n' "$status" >&2; exit 1; }
+}
+check() {
+    mkdir -p "$work/state"
+    docker run --rm --network "${CODELAB_API_PROJECT}_default" -u "$(id -u):$(id -g)" \
+        -v "$codelab_root/scripts/recovery-check.mjs:/check/recovery-check.mjs:ro" -v "$work/state:/state" \
+        "$CODELAB_API_IMAGE:local" node /check/recovery-check.mjs "$1" /state/state.json
+}
+# Row count and content digest of every table (data, sessions, _prisma_migrations).
+fingerprint() {
+    compose_copy exec -T db sh -c \
+        'exec psql -v ON_ERROR_STOP=1 -At --username "$CODELAB_DB_USER" --dbname "$CODELAB_DB_NAME"' <<'SQL'
+SELECT format('SELECT %L, count(*), md5(coalesce(string_agg(t::text, E''\n'' ORDER BY t::text), '''')) FROM %I.%I t',
+              tablename, schemaname, tablename)
+FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename \gexec
+SQL
+}
+
+step 'Rebuild from the sources: init, up (images, migrations, API)'
+./scripts/api init
+[[ "$(stat -c %a "$CODELAB_API_ENV_FILE")" == 600 ]] || { printf 'Configuration is not private.\n' >&2; exit 1; }
+./scripts/api up
+migrations_current
+
+step 'Synthetic teacher (CLI, starter exercises) and data over HTTP'
+teacher_email="teacher-$(openssl rand -hex 6)@example.test"
+teacher_password="$(openssl rand -hex 18)"
+mkdir -p "$work/state"
+printf '{"teacher":{"email":"%s","password":"%s"}}' "$teacher_email" "$teacher_password" > "$work/state/state.json"
+printf '{"name":"Docente de recuperação","email":"%s","password":"%s"}' "$teacher_email" "$teacher_password" |
+    ./scripts/api create-teacher >/dev/null
+check seed
+fingerprint > "$work/before.txt"
+
+step 'Backup'
+./scripts/api backup "$work/backups/manual.dump"
+[[ "$(stat -c %a "$work/backups/manual.dump")" == 600 ]] || { printf 'Backup is not private.\n' >&2; exit 1; }
+
+step 'Configuration without its volume is refused; with the volume it is never regenerated'
+mv "$CODELAB_API_ENV_FILE" "$work/env.saved"
+if ./scripts/api init 2>/dev/null; then printf 'init regenerated credentials over an existing volume.\n' >&2; exit 1; fi
+mv "$work/env.saved" "$CODELAB_API_ENV_FILE"
+
+step 'Damaged dumps: refused, current data untouched, API back'
+dump_size="$(wc -c < "$work/backups/manual.dump")"
+# Cut inside the table of contents: refused before the API stops.
+head -c "$(( dump_size / 2 ))" "$work/backups/manual.dump" > "$work/unreadable.dump"
+if ./scripts/api restore "$work/unreadable.dump" --yes; then printf 'An unreadable dump was restored.\n' >&2; exit 1; fi
+# Readable contents, truncated data: fails in the staging database after the safety backup.
+head -c "$(( dump_size - 64 ))" "$work/backups/manual.dump" > "$work/truncated.dump"
+if ./scripts/api restore "$work/truncated.dump" --yes; then printf 'A truncated dump was restored.\n' >&2; exit 1; fi
+fingerprint | cmp -s - "$work/before.txt" || { printf 'Data changed after a refused restore.\n' >&2; exit 1; }
+check ready
+
+step 'Backup of a stopped stack starts only the database'
+./scripts/api stop
+./scripts/api backup "$work/backups/stopped.dump"
+[[ "$(compose_copy ps --status running --services | sort | tr '\n' ' ')" == 'db ' ]] ||
+    { printf 'Backup started more than the database.\n' >&2; exit 1; }
+
+step 'Total loss: containers, volume and configuration'
+old_credentials="$(sha256sum < "$CODELAB_API_ENV_FILE")"
+compose_copy down --volumes --remove-orphans
+rm -f -- "$CODELAB_API_ENV_FILE"
+
+step 'Restore into a new installation (new credentials); migrations current'
+./scripts/api restore "$work/backups/manual.dump" --yes
+[[ "$(sha256sum < "$CODELAB_API_ENV_FILE")" != "$old_credentials" ]] || { printf 'Credentials were not regenerated.\n' >&2; exit 1; }
+migrations_current
+fingerprint | cmp -s - "$work/before.txt" || { printf 'Restored data differs from the backup.\n' >&2; exit 1; }
+printf 'Tables: %s; rows: %s; digests equal before backup and after restore.\n' \
+    "$(wc -l < "$work/before.txt")" "$(awk -F'|' '{ rows += $2 } END { print rows }' "$work/before.txt")"
+check verify
+printf '\nRecovery check passed.\n'

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# B15: every automated check of the API, identical locally and in .github/workflows/tests.yml.
+# The host needs only Bash, Docker (Compose v2) and OpenSSL; Node runs inside the images.
+# Disposable stacks only. The real-executor checks (test-judge0-real, test-backend-real) stay
+# opt-in because they need the running Judge0.
+set -euo pipefail
+codelab_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$codelab_root"
+step() { printf '\n== %s\n' "$*"; }
+
+step 'Shell syntax'
+bash -n scripts/api scripts/ci scripts/test-api-db scripts/test-backend-real scripts/test-judge0-real \
+    scripts/test-recovery infra/postgres/init-app.sh
+
+step 'Typecheck, lint, formatting, build, fast tests and contract artifacts (no network)'
+docker build --target test -t tcc-nest-api:test -f Dockerfile .
+docker run --rm --network none tcc-nest-api:test sh -c '
+    set -e
+    npm run check
+    npm run contracts:check
+    npm run contracts:verify
+    for script in scripts/*.mjs; do node --check "$script"; done'
+
+step 'Prisma integration (disposable PostgreSQL)'
+./scripts/test-api-db
+
+step 'Rebuild from the sources, backup and restore (disposable stack)'
+./scripts/test-recovery
+
+printf '\nAll API checks passed.\n'

@@ -14,3 +14,4 @@ docs
 artifacts
 
 !contracts/README.md
+!.env.example

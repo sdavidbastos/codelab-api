@@ -1,0 +1,73 @@
+{
+  "task": "B15 — consolidação de CI e operação (escopo backend; R04/T04/T22)",
+  "date": "2026-12-15",
+  "repository": "codelab-api",
+  "baseCommits": {
+    "api": "a6a6815"
+  },
+  "checks": {
+    "ciFromCleanCopy": {
+      "command": "./scripts/ci",
+      "source": "tracked and new files only (git ls-files -co --exclude-standard), without .local, node_modules, src/generated or dist",
+      "passed": true,
+      "durationSeconds": 146,
+      "firstRunFinding": "ESLint no-undef for fetch in scripts/recovery-check.mjs; fixed by declaring the Node global"
+    },
+    "fastTests": {
+      "command": "npm run check inside the test image, no network",
+      "passed": 582,
+      "suites": 27,
+      "lint": "clean",
+      "format": "clean",
+      "delta": "+3 configuration tests"
+    },
+    "contracts": {
+      "version": "0.3.0",
+      "check": "passed",
+      "isolatedConsumer": "passed"
+    },
+    "databaseIntegration": {
+      "command": "./scripts/test-api-db",
+      "passed": 236,
+      "suites": 13,
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only"
+    },
+    "recovery": {
+      "command": "./scripts/test-recovery",
+      "passed": true,
+      "durationSeconds": 65,
+      "isolation": "own Compose project, configuration, images and ephemeral port; no .local, no executor",
+      "tables": 16,
+      "rows": 117,
+      "dataAfterRestore": "row counts and content digests identical to those before the backup",
+      "fullLoss": "containers, volume and configuration removed; restore created new credentials",
+      "damagedDumps": "unreadable (cut in the table of contents) refused before stopping the API; truncated data refused in the staging database; data unchanged and API ready",
+      "stoppedStackBackup": "only the database started",
+      "httpAfterRestore": "pre-backup sessions valid, logins, classroom, enrollment, open activity, same attempt, registration replay, notDispatched progress, starter exercises not duplicated",
+      "configurationRefusal": "init refuses new credentials while the volume exists"
+    }
+  },
+  "changes": {
+    "ci": "scripts/ci runs every automated check in Docker; .github/workflows/tests.yml only checks out and calls it",
+    "operations": "./scripts/api backup [file] and restore <file> [--yes]; CODELAB_API_PROJECT, CODELAB_API_ENV_FILE, CODELAB_BACKUP_DIR and an empty CODELAB_JUDGE0_NETWORK select or isolate a stack; CODELAB_API_IMAGE names the images",
+    "configuration": ".env.example completed (TRUST_PROXY_HOPS, EVALUATION_RECONCILER_MS) and kept in the image; infra/nest-api.env.example documents every Compose setting; test/configuration.spec.ts checks both against the code and Compose",
+    "documentation": "docs/tcc/B15_OPERACAO.md (runbook: configuration, backup and restore, Judge0 consistency, logs, health, network, retention, versions, Rails); README, architecture and AGENTS.md pointers"
+  },
+  "rails": {
+    "retired": false,
+    "reason": "retirement requires validating the replacement (T21 through the React evaluation flow, not built yet)",
+    "preserved": "codelab/ copy, stopped tcc-judge0-education-* containers and volume tcc-judge0_education-data",
+    "normalPath": "not used: ./scripts/api up and codelab-web talk only to this API; Judge0 only over HTTP"
+  },
+  "dataAndOperations": {
+    "newDatabaseMigrations": 0,
+    "contractChange": false,
+    "dependencyChanges": "none",
+    "developmentDatabaseUsedForTests": false,
+    "developmentStack": "untouched: running containers and tcc-nest-api:local/:migrate images built before B15",
+    "pendingUserDecisions": [
+      "retention period for practice executions (CodeExecution grows unbounded)",
+      "formal Rails retirement after T21"
+    ]
+  }
+}

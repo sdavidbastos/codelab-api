@@ -79,7 +79,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez; o estado das tarefas fica só nela. A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez; o estado das tarefas fica só nela. A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI é `./scripts/ci`, a mesma localmente e no workflow, ainda sem execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -301,3 +301,19 @@ e nunca projetada, reconhece a cópia mesmo após renomeação ou nova versão;
 título igual já existente é adotado. Não há rota HTTP: o CLI
 `provision-starter-questions` roda no fim de `./scripts/api up` e de
 `create-teacher`.
+
+## Operação — B15
+
+Uma só entrada de CI (`./scripts/ci`, chamada pelo workflow) roda em Docker:
+rápidos com lint/formato, contratos, integração e recuperação. A configuração
+tem três camadas: variáveis da API (`.env.example`), ajustes do Compose
+(`infra/nest-api.env.example`) e seleção da stack pelo shell. Os exemplos são
+conferidos contra o código por teste.
+
+Backup e restauração usam `pg_dump`/`pg_restore` dentro do contêiner do banco.
+A restauração para a API, grava um backup de segurança, restaura num banco
+provisório e só então troca o banco e aplica as migrações. O dump não depende
+das credenciais (`--no-owner`). `scripts/test-recovery` demonstra reconstrução,
+perda total e restauração numa cópia isolada. O Rails segue preservado e fora
+do caminho normal; a retirada formal aguarda a validação da T21.
+[Entrega e runbook B15](B15_OPERACAO.md).

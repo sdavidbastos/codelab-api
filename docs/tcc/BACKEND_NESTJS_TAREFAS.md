@@ -54,7 +54,7 @@ B14 não exige o frontend pronto nem conclui sozinha a validação de experiênc
 - [x] **Exercícios padrão — concluídos (pedido do usuário, fora da sequência).** Seis exercícios introdutórios publicados para todo professor, idempotente por `Question.starterKey`, entregues por `./scripts/api up`/`create-teacher`/`starter-questions`. **578 testes rápidos + 231 integrações**; migração `20261215000200_starter_questions`. [Detalhes](../../README.md#exercícios-padrão).
 - [x] **R2 — concluída.** Categoria `NOT_DISPATCHED` e progresso pela última tentativa despachada (contrato 0.3.0), turma/atividade em `FOR SHARE` com lock por aluno, conflito de unicidade como replay e reconciliador em processo (`EVALUATION_RECONCILER_MS`). Carga com 40 e 80 alunos sem 5xx. **596 testes rápidos + 236 integrações + fluxo real 41/41**; sem migração nova. [Entrega e evidências](R2_PROGRESSO_CONCORRENCIA.md).
 - [x] **R3 — concluída.** ESLint (correção) e Prettier (configuração do web) com todo o código formatado e checados em `./scripts/api test`/CI; `compareTextOutput` removida; máquina de estados de `CaseResult` em `case-state.ts`, conferida contra o trigger; status do backend só neste arquivo. **579 testes rápidos + 236 integrações + fluxo real 41/41**; sem migração nem mudança de contrato. [Entrega e evidências](R3_MANUTENCAO.md).
-- [ ] **B15 — pendente.** Próxima, com revisão da entrega anterior.
+- [x] **B15 — concluída (escopo backend).** `./scripts/ci` única para uso local e workflow (rápidos com lint/formato, contratos, integração e recuperação), aprovada a partir de cópia limpa; configuração em três camadas com exemplos conferidos por teste; `backup`/`restore` com backup de segurança, banco provisório e migrações; `scripts/test-recovery` demonstra reconstrução, perda total e restauração com dados idênticos; runbook de operação. Revisão da R3 corrigiu CI duplicada, `.env.example` atrasado e `fetch` no ESLint. Rails preservado e fora do caminho normal; **retirada formal aguarda a T21**. **582 testes rápidos + 236 integrações + recuperação**; sem migração nem mudança de contrato. [Entrega e evidências](B15_OPERACAO.md).
 
 B10 completa o transporte; B11 registra tentativas; B12 despacha/consulta; B13
 consolida e apresenta resultados/histórico/indicadores autorizados. A prática
@@ -83,8 +83,14 @@ fatia por vez:
   `CaseResult` centralizada e status do projeto num único lugar.
   [Entrega](R3_MANUTENCAO.md).
 
-**Próxima tarefa do backend: B15.** Não declarar
-validação de experiência/T21 apenas pelo contrato ou pelos testes da API.
+Com R1–R3 concluídas, a B15 fechou a lista (revisão da R3 incluída).
+
+**Próxima tarefa do backend: nenhuma na lista B** (B03 continua adiada). O
+usuário decide a próxima etapa. O passo que falta para a T21 é a interface
+React de envio/avaliação em `codelab-web`. Também aguardam decisão do usuário:
+o prazo de retenção da prática (`CodeExecution`) e a retirada formal do Rails,
+esta só depois da T21. Não declarar validação de experiência/T21 apenas pelo
+contrato ou pelos testes da API.
 
 ## Fluxo mínimo de avaliação planejado
 
@@ -106,7 +112,7 @@ B11–B13 entregam registro, transporte, consolidação e consultas no backend; 
 
 ## Interface antecipada — F01
 
-O usuário priorizou o MVP e solicitou a interface React depois da E01. F01 foi entregue no repositório independente `../codelab-web`, consumindo somente `/api` do NestJS: editor Python, entrada/esperado, resultado, rascunhos e retomada. Há 21 testes de UI com API simulada e um fluxo de navegador com duas execuções reais. F01 não implementa tela de login ou turmas; os backends B05/B06 foram entregues depois. B14–B15 continuam pendentes; B08–B13 foram entregues depois. [Relatório local da interface](../../../codelab-web/docs/F01_INTERFACE_REACT.md).
+O usuário priorizou o MVP e solicitou a interface React depois da E01. F01 foi entregue no repositório independente `../codelab-web`, consumindo somente `/api` do NestJS: editor Python, entrada/esperado, resultado, rascunhos e retomada. Há 21 testes de UI com API simulada e um fluxo de navegador com duas execuções reais. F01 não implementa tela de login ou turmas; os backends B05/B06 e B08–B15 foram entregues depois. [Relatório local da interface](../../../codelab-web/docs/F01_INTERFACE_REACT.md).
 
 
 ## Interface F02 antecipada

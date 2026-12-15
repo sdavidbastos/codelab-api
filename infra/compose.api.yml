@@ -1,7 +1,8 @@
 name: tcc-nest-api
 services:
   api:
-    image: tcc-nest-api:local
+    # scripts/test-recovery builds a disposable copy under its own image name.
+    image: "${CODELAB_API_IMAGE:-tcc-nest-api}:local"
     build:
       context: ..
       dockerfile: Dockerfile
@@ -36,7 +37,7 @@ services:
       migrate:
         condition: service_completed_successfully
   migrate:
-    image: tcc-nest-api:migrate
+    image: "${CODELAB_API_IMAGE:-tcc-nest-api}:migrate"
     build:
       context: ..
       dockerfile: Dockerfile

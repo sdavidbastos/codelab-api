@@ -47,6 +47,7 @@ export default tseslint.config(
         require: 'readonly',
         module: 'writable',
         URL: 'readonly',
+        fetch: 'readonly',
       },
     },
   },

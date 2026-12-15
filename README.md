@@ -37,7 +37,24 @@ Readiness verifica a conexão ao PostgreSQL. O frontend React está em `../codel
 ./scripts/api stop
 ```
 
-`stop` encerra somente a stack desta API e preserva o volume `tcc-nest-api_nest-postgres`. Guarde o arquivo privado de configuração junto do backup do banco; credenciais novas não alteram senhas de um volume existente. Se o volume existir e a configuração sumir, `up` exige restaurá-la. Após editar fontes, execute `up` para reconstruir a imagem. Node/npm no host não são necessários para os comandos Docker; o script de configuração usa OpenSSL do host.
+`stop` encerra somente a stack desta API e preserva o volume `tcc-nest-api_nest-postgres`. Credenciais novas não alteram senhas de um volume existente: se o volume existir e a configuração sumir, `up` recusa gerar outra e exige restaurá-la. Após editar fontes, execute `up` para reconstruir a imagem. Node/npm no host não são necessários para os comandos Docker; o script de configuração usa OpenSSL do host.
+
+### Configuração
+
+- Variáveis do processo da API: [`.env.example`](.env.example).
+- Ajustes da stack Docker (porta, origens, proxies confiáveis, reconciliador, Judge0): [`infra/nest-api.env.example`](infra/nest-api.env.example), que vão em `.local/nest-api.env`.
+- Seleção da stack pelo shell: `./scripts/api help`.
+
+Um teste confere os dois exemplos contra o código e o Compose. Detalhes em [operação (B15)](docs/tcc/B15_OPERACAO.md#configuração).
+
+### Backup e restauração
+
+```bash
+./scripts/api backup                 # .local/backups/codelab_nest-<UTC>.dump
+./scripts/api restore <arquivo.dump> # confirmação interativa; --yes para automação
+```
+
+O dump contém contas, sessões e o código dos alunos: mantenha-o privado (o comando cria o arquivo com modo 600). Antes de restaurar, `restore` para a API e grava um backup de segurança. Depois restaura num banco provisório e só então troca o banco e aplica as migrações. Um dump corrompido não altera nada. Funciona também depois de perder volume e configuração. Os tokens do Judge0 e o token de acesso ao executor têm cuidados próprios, descritos em [operação (B15)](docs/tcc/B15_OPERACAO.md#backup-e-restauração), com logs, saúde, retenção e o estado do Rails.
 
 ## Testar
 
@@ -45,6 +62,8 @@ Readiness verifica a conexão ao PostgreSQL. O frontend React está em `../codel
 ./scripts/api test       # tipos, build, ESLint, Prettier e Jest/Supertest sem rede externa
 ./scripts/api test-db    # PostgreSQL descartável, migrações e integração Prisma/HTTP
 ./scripts/api format     # aplica o Prettier (mesma configuração do web), sem Node no host
+./scripts/test-recovery  # cópia descartável: reconstrói, faz backup, perde tudo e restaura
+./scripts/ci             # tudo o que a CI roda: test, contratos, test-db e test-recovery
 ```
 
 O segundo comando usa projeto temporário, credenciais temporárias e PostgreSQL em tmpfs; não usa os volumes nem as credenciais de desenvolvimento. Ao terminar, encerra somente esse projeto. Testes que simulam o provider de banco ficam separados da integração real. O controller de prova de DTO existe somente nos testes.
@@ -104,7 +123,7 @@ A migração B04 cria `User` e `UserRole`. Senhas usam scrypt assíncrono do Nod
 salt aleatório e comparação de tempo constante. O hash não é retornado pela API
 nem pelo comando. Detalhes e testes: [relatório B04](docs/tcc/B04_USUARIOS_CREDENCIAIS.md).
 
-Repositório criado somente localmente; CI configurada ainda sem execução remota.
+Repositório criado somente localmente. O workflow `.github/workflows/tests.yml` chama `./scripts/ci`, o mesmo comando local, mas ainda não roda em servidor remoto.
 
 ## Enviar código ao Judge0 pelo NestJS — E01
 
