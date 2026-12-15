@@ -89,7 +89,8 @@ Com R1–R3 concluídas, a B15 fechou a lista (revisão da R3 incluída).
 usuário decide a próxima etapa. A F06 e a F07 entregaram no `codelab-web` o
 envio e a avaliação do aluno e o acompanhamento do professor, e a **T21 foi
 validada pela interface** com dados sintéticos (ver [Validação T21](#validação-t21)).
-Aguardam decisão do usuário:
+Depois dela, a F08 acrescentou o cadastro de aluno pela interface (ver
+[Interface F08](#interface-f08)). Aguardam decisão do usuário:
 - o prazo de retenção da prática (`CodeExecution`);
 - a retirada formal do Rails, que dependia da T21 e agora pode ser decidida;
 - as duas observações de uso registradas na T21.
@@ -192,3 +193,16 @@ Foram verificados:
 A falha operacional definitiva, a confirmação perdida, a carga de 40/80 alunos,
 o reconciliador e o backup ficaram com evidência simulada ou só da API.
 [Registro](../../../codelab-web/docs/T21_VALIDACAO.md).
+
+## Interface F08
+
+F08 integra ao React o cadastro de aluno da B04 (`POST /api/users`), sem mudar
+a API:
+- rota pública `#/cadastro`, aberta a partir do login;
+- validação local com as mesmas regras da API e mensagens por campo;
+- login automático depois do cadastro;
+- confirmação perdida conferida pelo login, sem reenvio automático.
+
+Contas de professor continuam só pela CLI. São 115 testes simulados, e o teste
+real de turmas agora cria a aluna pela interface, incluindo o 409 de e-mail
+repetido. [Guia local](../../../codelab-web/docs/F08_CADASTRO_ALUNO.md).
