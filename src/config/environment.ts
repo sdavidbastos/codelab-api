@@ -23,6 +23,14 @@ export class EnvironmentValidationError extends Error {
   }
 }
 
+// A setting as text: environment values are strings; a non-primitive is never a valid setting.
+function setting(value: unknown, fallback: string): string {
+  if (value === undefined || value === null) return fallback; // same as the former `??`
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+    ? String(value)
+    : '';
+}
+
 export function validateEnvironment(input: Record<string, unknown>): ApiEnvironment {
   const environment = input.NODE_ENV ?? 'development';
   const host = input.API_HOST ?? '0.0.0.0';
@@ -41,15 +49,17 @@ export function validateEnvironment(input: Record<string, unknown>): ApiEnvironm
     isTest ? input.TEST_DATABASE_URL : input.DATABASE_URL,
     isTest,
   );
-  const rawTtl = String(input.SESSION_TTL_SECONDS ?? '28800');
+  const rawTtl = setting(input.SESSION_TTL_SECONDS, '28800');
   const ttl = /^\d+$/.test(rawTtl) ? Number(rawTtl) : NaN;
   if (!Number.isSafeInteger(ttl) || ttl < 60 || ttl > 604800)
     throw new EnvironmentValidationError(['SESSION_TTL_SECONDS']);
-  const rawSecure =
-    input.SESSION_COOKIE_SECURE ?? (environment === 'production' ? 'true' : 'false');
+  const rawSecure = setting(
+    input.SESSION_COOKIE_SECURE,
+    environment === 'production' ? 'true' : 'false',
+  );
   if (
-    !['true', 'false'].includes(String(rawSecure)) ||
-    (environment === 'production' && String(rawSecure) !== 'true')
+    !['true', 'false'].includes(rawSecure) ||
+    (environment === 'production' && rawSecure !== 'true')
   ) {
     throw new EnvironmentValidationError(['SESSION_COOKIE_SECURE']);
   }
@@ -76,11 +86,11 @@ export function validateEnvironment(input: Record<string, unknown>): ApiEnvironm
   }
   // Number of reverse proxies in front of the API (web nginx = 1). Only that many
   // X-Forwarded-For entries, counted from the right, are trusted; 0 uses the socket.
-  const rawHops = String(input.TRUST_PROXY_HOPS ?? '0');
+  const rawHops = setting(input.TRUST_PROXY_HOPS, '0');
   if (!/^[0-3]$/.test(rawHops)) throw new EnvironmentValidationError(['TRUST_PROXY_HOPS']);
   // R2 reconciler period: finishes evaluations whose student closed the tab. 0 disables it
   // (the default in tests, which drive it explicitly); otherwise 1–60 s.
-  const rawReconciler = String(input.EVALUATION_RECONCILER_MS ?? (isTest ? '0' : '5000'));
+  const rawReconciler = setting(input.EVALUATION_RECONCILER_MS, isTest ? '0' : '5000');
   const reconcilerMs = /^\d{1,5}$/.test(rawReconciler) ? Number(rawReconciler) : NaN;
   if (!(reconcilerMs === 0 || (reconcilerMs >= 1000 && reconcilerMs <= 60000)))
     throw new EnvironmentValidationError(['EVALUATION_RECONCILER_MS']);
@@ -90,7 +100,7 @@ export function validateEnvironment(input: Record<string, unknown>): ApiEnvironm
     API_PORT: port,
     DATABASE_URL: databaseUrl,
     SESSION_TTL_SECONDS: ttl,
-    SESSION_COOKIE_SECURE: String(rawSecure) === 'true',
+    SESSION_COOKIE_SECURE: rawSecure === 'true',
     AUTH_ALLOWED_ORIGINS: origins,
     TRUST_PROXY_HOPS: Number(rawHops),
     EVALUATION_RECONCILER_MS: reconcilerMs,

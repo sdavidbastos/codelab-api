@@ -60,8 +60,10 @@ export function submissionPayload(input: TrustedSubmission) {
   };
 }
 export function assertBatch(items: readonly { id: string }[]): void {
+  // Checked as unknown: Array.isArray would otherwise widen a readonly array to any[].
+  const list: unknown = items;
   if (
-    !Array.isArray(items) ||
+    !Array.isArray(list) ||
     items.length < 1 ||
     items.length > MAX_BATCH_SIZE ||
     items.some((item) => !record(item) || !text(item.id, 128) || !item.id.trim()) ||

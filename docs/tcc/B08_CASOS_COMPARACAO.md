@@ -73,10 +73,12 @@ significativos: `7.0`, `07` e `7` são diferentes. Não há normalização Unico
 comparação numérica ou tolerância de ponto flutuante. NBSP e outros espaços
 Unicode não são removidos. Não se usa `trimEnd` do JavaScript, cuja regra difere.
 
-`output-comparison.ts` implementa a função determinística, sem dependência de
-Nest/Prisma. Recebe duas strings e política conhecida; política inválida falha
-explicitamente. Compara texto, **não decide se a execução terminou corretamente**.
-Erros, limites e falhas operacionais terão precedência nas etapas B10–B13.
+Quem aplica a regra é o executor: a API envia `expected_output` e o Judge0 compara
+com `IsolateJob#strip`. A comparação **não decide se a execução terminou
+corretamente**; erros, limites e falhas operacionais têm precedência (B10–B13).
+A cópia TypeScript da regra (`compareTextOutput`), nunca usada fora dos testes e
+com regex de custo quadrático, foi removida na R3; `comparison-policy.ts` guarda
+só o identificador e a descrição.
 Saída esperada vazia continua diferente de ausência de comparação da prática E01.
 Mudar a semântica no futuro exige outro identificador de política/versionamento.
 

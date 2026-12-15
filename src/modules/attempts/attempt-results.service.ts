@@ -17,6 +17,7 @@ import {
 } from './attempt-consolidation.js';
 import { feedbackMessage, projectCaseFeedback } from './attempt-feedback.js';
 import { ActivityProgressDto, TeacherAttemptsDto } from './attempt-results.dto.js';
+import { CASE_MOVES } from './case-state.js';
 
 const runMetadata = {
   id: true,
@@ -301,7 +302,9 @@ export class AttemptResultsService {
       // only when the student has nothing else, as NOT_DISPATCHED.
       const dispatched: Prisma.AttemptWhereInput = {
         ...eligible,
-        runs: { some: { cases: { some: { state: { not: 'PREPARED' } } } } },
+        runs: {
+          some: { cases: { some: { state: { notIn: [...CASE_MOVES.claimDispatch.from] } } } },
+        },
       };
       const enrollments = await tx.enrollment.findMany({
         where: enrollmentWhere,

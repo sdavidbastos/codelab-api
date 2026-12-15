@@ -1,9 +1,9 @@
 import type { CaseExecutionState } from '../../generated/prisma/client.js';
+import { FAILED_CASE_STATES, IN_FLIGHT_CASE_STATES } from './case-state.js';
 
 export const POLL_INTERVAL_MS = 1000;
 export const POLL_LEASE_MS = 15000;
 export const STALE_DISPATCH_MS = 30000;
-export const ACTIVE_CASE_STATES: CaseExecutionState[] = ['QUEUED', 'RUNNING'];
 
 type RunStatusInput = {
   id: string;
@@ -23,9 +23,11 @@ export function executionSummary(attemptId: string, run: RunStatusInput, now = D
     states.every((state) => state === 'PREPARED') &&
     !run.transport?.dispatchStartedAt;
   const operational = states.some((state) =>
-    ['DISPATCH_UNCERTAIN', 'REJECTED', 'ERROR'].includes(state),
+    (FAILED_CASE_STATES as readonly CaseExecutionState[]).includes(state),
   );
-  const active = states.some((state) => ['DISPATCHING', ...ACTIVE_CASE_STATES].includes(state));
+  const active = states.some((state) =>
+    (IN_FLIGHT_CASE_STATES as readonly CaseExecutionState[]).includes(state),
+  );
   const state =
     !completeBattery || operational
       ? 'INCOMPLETE'

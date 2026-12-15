@@ -50,7 +50,9 @@ export async function backendContractFlow(options: {
       encodeURIComponent(input.params?.[name] ?? ''),
     );
     const url =
-      options.baseUrl() + path + (input.query ? '?' + new URLSearchParams(input.query) : '');
+      options.baseUrl() +
+      path +
+      (input.query ? '?' + new URLSearchParams(input.query).toString() : '');
     const headers: Record<string, string> = { Accept: 'application/json', Connection: 'close' };
     if (actor.cookie) headers.Cookie = actor.cookie;
     if (actor.csrfToken && !input.noCsrf) headers['X-CSRF-Token'] = actor.csrfToken;

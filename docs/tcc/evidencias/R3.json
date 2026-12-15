@@ -1,0 +1,72 @@
+{
+  "task": "R3 — manutenção (revisão de 15/12)",
+  "date": "2026-12-15",
+  "repository": "codelab-api",
+  "baseCommits": {
+    "api": "53bd236"
+  },
+  "checks": {
+    "fastTests": {
+      "command": "./scripts/api test",
+      "includes": "typecheck, build, eslint, prettier --check, jest without network",
+      "passed": 579,
+      "suites": 26,
+      "lint": "clean",
+      "format": "clean",
+      "delta": "-23 removed comparison cases, +6 CaseResult state machine"
+    },
+    "databaseIntegration": {
+      "command": "./scripts/api test-db",
+      "passed": 236,
+      "suites": 13,
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only"
+    },
+    "load40": {
+      "command": "./scripts/api test-load",
+      "passed": true,
+      "serverErrors": 0,
+      "dispatchMs": {
+        "n": 80,
+        "p50": 715,
+        "p95": 889,
+        "max": 923
+      },
+      "registerMs": {
+        "n": 80,
+        "p50": 292,
+        "p95": 400,
+        "max": 416
+      },
+      "finalStates": {
+        "FINISHED": 30,
+        "TAB_CLOSED": 10
+      }
+    },
+    "backendRealFlow": {
+      "command": "./scripts/test-backend-real",
+      "passed": true,
+      "operationsCovered": 41,
+      "httpRequests": 137,
+      "engineExecutions": 9
+    },
+    "contracts": {
+      "version": "0.3.0",
+      "check": "passed",
+      "isolatedConsumer": "passed"
+    }
+  },
+  "changes": {
+    "deadCodeRemoved": "compareTextOutput and normalizeTextOutput (only tests used them; quadratic suffix regex); comparison-policy.ts keeps the identifier and description",
+    "caseStateMachine": "src/modules/attempts/case-state.ts: CASE_TRANSITIONS, named state groups, CASE_MOVES with guarded UPDATEs; test/case-state.spec.ts checks it against the b11_case_identity trigger and the CaseResult_state_check constraint in the migrations",
+    "lintAndFormat": "ESLint 10 + typescript-eslint recommendedTypeChecked (correctness only), Prettier 3 with the web configuration; whole code base formatted; ./scripts/api test and CI run both",
+    "singleStatus": "docs/tcc/BACKEND_NESTJS_TAREFAS.md is the only status record; README, architecture and both AGENTS.md point to it"
+  },
+  "dataAndOperations": {
+    "newDatabaseMigrations": 0,
+    "contractChange": false,
+    "dependencyChanges": "devDependencies only, exact versions: eslint 10.17.0, @eslint/js 10.0.1, typescript-eslint 8.76.0, prettier 3.10.3",
+    "developmentDatabaseUsedForTests": false,
+    "developmentServicesStartedOrUpdated": "none; the running Judge0 was used as found for the real flow",
+    "workspaceAgentsBackup": "previous workspace AGENTS.md copied to the session scratchpad before the rewrite"
+  }
+}

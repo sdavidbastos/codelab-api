@@ -2,11 +2,13 @@
 
 Data: 7 de novembro de 2026. Orientação do usuário: começar pelo backend e executar **uma tarefa por vez**. A arquitetura permanece Judge0 + NestJS/TypeScript + React/TypeScript em repositórios separados.
 
+**Este arquivo é o único registro do estado do backend** (checklist abaixo e "Próxima tarefa"). README, arquitetura e `AGENTS.md` apontam para cá e não repetem status.
+
 O React fica para sua etapa própria. O backend está em `codelab-api`, com Git/lockfile/Docker/CI próprios; o executor permanece em `judge0`. A separação foi solicitada após a B01. Isso não declara concluída toda a transição de produto. Os serviços Rails existentes permanecem recuperáveis durante a substituição.
 
-**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05/B06/B07/B08/B09/B10/B11/B12/B13/B14, R1 e R2 concluídas; restam o **ajuste R3 da revisão de 15/12** (abaixo) e a **B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
+**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15; a B12 foi simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
 
-**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local; desde a R1 ela exige conta, por decisão do usuário. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01 e B05–B14 entregues; seguem os ajustes da revisão e a B15.
+**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local; desde a R1 ela exige conta, por decisão do usuário. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais.
 
 ## Ordem de execução
 
@@ -51,7 +53,8 @@ B14 não exige o frontend pronto nem conclui sozinha a validação de experiênc
 - [x] **R1 — concluída.** Limites pelo endereço real atrás do proxy (`TRUST_PROXY_HOPS`), cota de tentativas (uma rodada em andamento e 30 s entre envios), prática com conta e cota própria, 429 com `retryAfterSeconds`/`Retry-After` (contrato 0.2.0) e filtro global com logs sem dados sensíveis. **535 testes rápidos + 224 integrações + fluxo real 41/41**. [Entrega e evidências](R1_PRONTIDAO_SALA.md).
 - [x] **Exercícios padrão — concluídos (pedido do usuário, fora da sequência).** Seis exercícios introdutórios publicados para todo professor, idempotente por `Question.starterKey`, entregues por `./scripts/api up`/`create-teacher`/`starter-questions`. **578 testes rápidos + 231 integrações**; migração `20261215000200_starter_questions`. [Detalhes](../../README.md#exercícios-padrão).
 - [x] **R2 — concluída.** Categoria `NOT_DISPATCHED` e progresso pela última tentativa despachada (contrato 0.3.0), turma/atividade em `FOR SHARE` com lock por aluno, conflito de unicidade como replay e reconciliador em processo (`EVALUATION_RECONCILER_MS`). Carga com 40 e 80 alunos sem 5xx. **596 testes rápidos + 236 integrações + fluxo real 41/41**; sem migração nova. [Entrega e evidências](R2_PROGRESSO_CONCORRENCIA.md).
-- [ ] **B15 — pendente.** Após o ajuste R3 da revisão, com revisão da entrega anterior.
+- [x] **R3 — concluída.** ESLint (correção) e Prettier (configuração do web) com todo o código formatado e checados em `./scripts/api test`/CI; `compareTextOutput` removida; máquina de estados de `CaseResult` em `case-state.ts`, conferida contra o trigger; status do backend só neste arquivo. **579 testes rápidos + 236 integrações + fluxo real 41/41**; sem migração nem mudança de contrato. [Entrega e evidências](R3_MANUTENCAO.md).
+- [ ] **B15 — pendente.** Próxima, com revisão da entrega anterior.
 
 B10 completa o transporte; B11 registra tentativas; B12 despacha/consulta; B13
 consolida e apresenta resultados/histórico/indicadores autorizados. A prática
@@ -75,11 +78,12 @@ fatia por vez:
   de quem fechou a aba; teste de carga com 40 e 80 alunos. Decisão do usuário:
   reconciliador em processo, não disparado pelo professor.
   [Entrega](R2_PROGRESSO_CONCORRENCIA.md).
-- **R3 — manutenção (pode integrar a B15).** ESLint/Prettier na API, remoção de
+- **R3 — manutenção — concluída.** ESLint/Prettier na API, remoção de
   `compareTextOutput` (código morto com regex quadrática), máquina de estados de
   `CaseResult` centralizada e status do projeto num único lugar.
+  [Entrega](R3_MANUTENCAO.md).
 
-**Próxima tarefa do backend: R3 — manutenção** (pode integrar a B15). Não declarar
+**Próxima tarefa do backend: B15.** Não declarar
 validação de experiência/T21 apenas pelo contrato ou pelos testes da API.
 
 ## Fluxo mínimo de avaliação planejado

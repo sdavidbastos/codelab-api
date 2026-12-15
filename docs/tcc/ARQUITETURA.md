@@ -79,7 +79,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04–B14 e R1 concluídas, B03 adiada; seguem os ajustes R2–R3 da revisão de 15/12 e a B15. A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez; o estado das tarefas fica só nela. A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -130,8 +130,7 @@ restritivas preservam o histórico. A migração cria versão 1 para publicaçõ
 Q01 anteriores, preservando datas e autor nulo; rascunhos não são publicados.
 B08 acrescenta casos ocultos, comparador e projeções, conforme contrato próprio. [Contrato B07](B07_EXERCICIOS_VERSOES.md).
 
-F02 integra sessões, turmas e matrículas no React; F03 integra autoria B07.
-F04 integra visibilidade e prévia B08; cadastro visual de aluno continua pendente. O backend mantém a autoridade
+A interface React (`../codelab-web`) consome essas rotas. O backend mantém a autoridade
 sobre versões, propriedade e limites, sem importar fontes entre checkouts.
 
 ## Casos e política textual — B08
@@ -213,8 +212,8 @@ Consulta GET própria usa reserva/frequência persistidas por rodada, busca apen
 tokens conhecidos e aplica atualizações condicionais. Tokens/resultados privados
 ficam no servidor; projeção retorna somente resumo operacional. Não há fila,
 worker ou tarefa solta após resposta; desde a R2, o reconciliador periódico
-reaproveita a mesma consulta. B13 ainda deve
-consolidar e projetar feedback; registro/execução técnica não equivalem a nota.
+reaproveita a mesma consulta. Registro/execução técnica não equivalem a nota;
+a consolidação e o feedback são da B13.
 [Contrato, recuperação e evidências B12](B12_ENVIO_CONSULTA.md).
 
 ## Consolidação e acompanhamento — B13

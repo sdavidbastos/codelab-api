@@ -1,4 +1,5 @@
 import { STALE_DISPATCH_MS } from './attempt-execution-policy.js';
+import { IN_FLIGHT_CASE_STATES } from './case-state.js';
 
 // Priority order. NOT_DISPATCHED (R2): registered but never sent to the executor. Dispatch moves
 // every case out of PREPARED in one transaction, so a run is either wholly in it or not at all.
@@ -41,7 +42,9 @@ export function caseCategory(
   )
     return 'OPERATIONAL';
   if (item.state === 'PREPARED') return 'NOT_DISPATCHED';
-  return ['DISPATCHING', 'QUEUED', 'RUNNING'].includes(item.state) ? 'PROCESSING' : 'OPERATIONAL';
+  return (IN_FLIGHT_CASE_STATES as readonly string[]).includes(item.state)
+    ? 'PROCESSING'
+    : 'OPERATIONAL';
 }
 
 export function consolidateAttempt(

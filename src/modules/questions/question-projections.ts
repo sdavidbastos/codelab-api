@@ -1,4 +1,4 @@
-import { TEXT_COMPARISON_DESCRIPTION, type TextComparisonPolicy } from './output-comparison.js';
+import { TEXT_COMPARISON_DESCRIPTION, type TextComparisonPolicy } from './comparison-policy.js';
 
 interface StudentVersionSource {
   id: string;

@@ -1,5 +1,6 @@
 import type { Prisma } from '../../generated/prisma/client.js';
 import { TooManyRequestsException } from '../rate-limit/too-many-requests.exception.js';
+import { IN_FLIGHT_CASE_STATES } from './case-state.js';
 
 export interface AttemptQuota {
   cooldownMs: number;
@@ -11,7 +12,6 @@ export interface AttemptQuota {
 // even on a single executor worker.
 export const DEFAULT_ATTEMPT_QUOTA: AttemptQuota = { cooldownMs: 30_000, inFlightMs: 120_000 };
 export const ATTEMPT_QUOTA = 'ATTEMPT_QUOTA';
-const IN_FLIGHT_STATES = ['DISPATCHING', 'QUEUED', 'RUNNING'] as const;
 interface Scope {
   studentId: string;
   activityId: string;
@@ -54,7 +54,7 @@ export async function assertNoRunInFlight(
       ...(scope.excludeRunId ? { runId: { not: scope.excludeRunId } } : {}),
       run: {
         attempt: { studentId: scope.studentId, activityId: scope.activityId },
-        cases: { some: { state: { in: [...IN_FLIGHT_STATES] } } },
+        cases: { some: { state: { in: [...IN_FLIGHT_CASE_STATES] } } },
       },
     },
     orderBy: { dispatchStartedAt: 'desc' },

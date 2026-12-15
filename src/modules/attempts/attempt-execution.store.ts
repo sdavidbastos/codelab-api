@@ -1,6 +1,6 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
-import { Prisma } from '../../generated/prisma/client.js';
+import { Prisma, type CaseExecutionState } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import type {
   BatchPollResult,
@@ -9,12 +9,8 @@ import type {
 } from '../../integrations/judge0/judge0.port.js';
 import type { SessionUser } from '../auth/auth-http.js';
 import { attemptScope } from './attempt-access.js';
-import {
-  ACTIVE_CASE_STATES,
-  POLL_INTERVAL_MS,
-  POLL_LEASE_MS,
-  STALE_DISPATCH_MS,
-} from './attempt-execution-policy.js';
+import { POLL_INTERVAL_MS, POLL_LEASE_MS, STALE_DISPATCH_MS } from './attempt-execution-policy.js';
+import { CASE_MOVES, POLLABLE_CASE_STATES, movableFrom } from './case-state.js';
 import {
   ATTEMPT_QUOTA,
   assertNoRunInFlight,
@@ -151,9 +147,10 @@ export class AttemptExecutionStore {
           executorVersion: metadata.version,
         },
       });
+      const move = CASE_MOVES.claimDispatch;
       const changed = await tx.caseResult.updateMany({
-        where: { runId, state: 'PREPARED' },
-        data: { state: 'DISPATCHING' },
+        where: { runId, state: movableFrom(move) },
+        data: { state: move.to },
       });
       if (changed.count !== run.cases.length)
         throw new ConflictException('A rodada já iniciou o envio.');
@@ -178,26 +175,30 @@ export class AttemptExecutionStore {
   }
 
   async saveDispatch(runId: string, caseId: string, outcome: DispatchResult) {
-    const where: Prisma.CaseResultWhereInput = {
+    const where = (move: { from: readonly CaseExecutionState[] }): Prisma.CaseResultWhereInput => ({
       id: caseId,
       runId,
-      state: { in: ['DISPATCHING', 'DISPATCH_UNCERTAIN'] },
+      state: movableFrom(move),
       judgeToken: null,
-    };
-    const data =
+    });
+    const [move, data] =
       outcome.kind === 'submitted'
-        ? { state: 'QUEUED' as const, judgeToken: outcome.token, errorCode: null }
+        ? ([CASE_MOVES.confirmAccepted, { judgeToken: outcome.token, errorCode: null }] as const)
         : outcome.kind === 'rejected'
-          ? { state: 'REJECTED' as const, errorCode: 'EXECUTOR_REJECTED' }
-          : { state: 'DISPATCH_UNCERTAIN' as const, errorCode: 'DISPATCH_UNCERTAIN' };
+          ? ([CASE_MOVES.confirmRejected, { errorCode: 'EXECUTOR_REJECTED' }] as const)
+          : ([CASE_MOVES.markUncertain, { errorCode: 'DISPATCH_UNCERTAIN' }] as const);
     try {
-      await this.prisma.caseResult.updateMany({ where, data });
+      await this.prisma.caseResult.updateMany({
+        where: where(move),
+        data: { state: move.to, ...data },
+      });
     } catch (error: unknown) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         // A token already attached elsewhere never moves between cases/runs.
+        const uncertain = CASE_MOVES.markUncertain;
         await this.prisma.caseResult.updateMany({
-          where,
-          data: { state: 'DISPATCH_UNCERTAIN', errorCode: 'TOKEN_CONFLICT' },
+          where: where(uncertain),
+          data: { state: uncertain.to, errorCode: 'TOKEN_CONFLICT' },
         });
         return;
       }
@@ -206,24 +207,26 @@ export class AttemptExecutionStore {
   }
 
   async expireDispatch(runId: string) {
+    const move = CASE_MOVES.expireDispatch;
     await this.prisma.caseResult.updateMany({
       where: {
         runId,
-        state: 'DISPATCHING',
+        state: movableFrom(move),
         updatedAt: { lt: new Date(Date.now() - STALE_DISPATCH_MS) },
       },
-      data: { state: 'DISPATCH_UNCERTAIN', errorCode: 'DISPATCH_UNCERTAIN' },
+      data: { state: move.to, errorCode: 'DISPATCH_UNCERTAIN' },
     });
   }
 
   // R2 reconciler: every stale dispatch at once (the per-run expireDispatch, without a run).
   async expireStaleDispatches(now = new Date()) {
+    const move = CASE_MOVES.expireDispatch;
     await this.prisma.caseResult.updateMany({
       where: {
-        state: 'DISPATCHING',
+        state: movableFrom(move),
         updatedAt: { lt: new Date(now.getTime() - STALE_DISPATCH_MS) },
       },
-      data: { state: 'DISPATCH_UNCERTAIN', errorCode: 'DISPATCH_UNCERTAIN' },
+      data: { state: move.to, errorCode: 'DISPATCH_UNCERTAIN' },
     });
   }
 
@@ -232,7 +235,7 @@ export class AttemptExecutionStore {
   async dueRuns(limit: number, now = new Date()): Promise<string[]> {
     const rows = await this.prisma.$queryRaw<{ runId: string }[]>`
       SELECT c."runId" FROM "CaseResult" c LEFT JOIN "EvaluationRunTransport" t ON t."runId" = c."runId"
-      WHERE c."state" IN ('QUEUED', 'RUNNING') AND c."judgeToken" IS NOT NULL
+      WHERE c."state"::text = ANY(${[...POLLABLE_CASE_STATES]}::text[]) AND c."judgeToken" IS NOT NULL
         AND (t."runId" IS NULL OR t."nextPollAt" <= ${now})
       GROUP BY c."runId", t."nextPollAt" ORDER BY t."nextPollAt" ASC NULLS FIRST, c."runId" LIMIT ${limit}`;
     return rows.map((row) => row.runId);
@@ -241,7 +244,7 @@ export class AttemptExecutionStore {
   async claimPoll(runId: string) {
     return this.prisma.$transaction(async (tx) => {
       const items = await tx.caseResult.findMany({
-        where: { runId, state: { in: ACTIVE_CASE_STATES }, judgeToken: { not: null } },
+        where: { runId, state: { in: [...POLLABLE_CASE_STATES] }, judgeToken: { not: null } },
         select: { id: true, judgeToken: true },
       });
       if (!items.length) return null;
@@ -271,29 +274,25 @@ export class AttemptExecutionStore {
     // terminal results and avoid RUNNING -> QUEUED under delayed responses.
     await this.prisma.$transaction(async (tx) => {
       for (const item of items) {
-        const where = {
-          id: item.id,
-          runId,
-          judgeToken: item.token,
-          state: { in: ACTIVE_CASE_STATES },
-        };
+        const where = { id: item.id, runId, judgeToken: item.token };
+        const { start, complete, fail } = CASE_MOVES;
         switch (item.outcome.kind) {
           case 'running':
             await tx.caseResult.updateMany({
-              where: { ...where, state: 'QUEUED' },
-              data: { state: 'RUNNING' },
+              where: { ...where, state: movableFrom(start) },
+              data: { state: start.to },
             });
             break;
           case 'completed':
             await tx.caseResult.updateMany({
-              where,
-              data: { state: 'COMPLETED', result: item.outcome.result, errorCode: null },
+              where: { ...where, state: movableFrom(complete) },
+              data: { state: complete.to, result: item.outcome.result, errorCode: null },
             });
             break;
           case 'error':
             await tx.caseResult.updateMany({
-              where,
-              data: { state: 'ERROR', errorCode: 'EXECUTOR_ERROR' },
+              where: { ...where, state: movableFrom(fail) },
+              data: { state: fail.to, errorCode: 'EXECUTOR_ERROR' },
             });
             break;
           // queued/unavailable keep existing state/token and remain consultable.

@@ -8,7 +8,7 @@ F03–F05 integra esses recursos em `../codelab-web`; a prática livre mantém s
 exemplos independentes.
 
 O MVP usa HTTP direto ao Judge0, sem Redis/BullMQ ou worker próprios.
-B01/B02/B04–B14, E01 e R1 estão prontas; próxima tarefa: **R2 — progresso e concorrência** (ajustes da revisão de 15/12), depois R3 e **B15 — CI e operação**.
+Estado das tarefas e próxima etapa: somente no [plano do backend](docs/tcc/BACKEND_NESTJS_TAREFAS.md).
 B10 completa o transporte em lote, sem acrescentar envio avaliativo público.
 B11 registra tentativas/rodadas, B12 despacha/consulta e B13 consolida resultados, feedback e acompanhamento autorizado.
 
@@ -28,7 +28,7 @@ curl http://localhost:3001/api/health/ready
 - `/api/health`: HTTP 200, `{"status":"ok","service":"codelab-api"}`; liveness do processo.
 - `/api/health/ready`: HTTP 200, `{"status":"ok","database":"up"}` após consulta real; HTTP 503, `{"status":"unavailable","database":"down"}` se o banco não responde.
 
-Readiness verifica a conexão ao PostgreSQL. Cadastro de usuários, sessões e execução de prática estão disponíveis; registro, despacho, consulta, consolidação e feedback de tentativas estão disponíveis na API; a interface educacional de envio/avaliação permanece pendente. O frontend React está em `../codelab-web`.
+Readiness verifica a conexão ao PostgreSQL. O frontend React está em `../codelab-web`.
 
 ```bash
 ./scripts/api logs
@@ -42,8 +42,9 @@ Readiness verifica a conexão ao PostgreSQL. Cadastro de usuários, sessões e e
 ## Testar
 
 ```bash
-./scripts/api test       # tipos, build e Jest/Supertest sem rede externa
+./scripts/api test       # tipos, build, ESLint, Prettier e Jest/Supertest sem rede externa
 ./scripts/api test-db    # PostgreSQL descartável, migrações e integração Prisma/HTTP
+./scripts/api format     # aplica o Prettier (mesma configuração do web), sem Node no host
 ```
 
 O segundo comando usa projeto temporário, credenciais temporárias e PostgreSQL em tmpfs; não usa os volumes nem as credenciais de desenvolvimento. Ao terminar, encerra somente esse projeto. Testes que simulam o provider de banco ficam separados da integração real. O controller de prova de DTO existe somente nos testes.
@@ -236,8 +237,7 @@ a prática E01 mantém seus limites e seu contrato. Publicações Q01 anteriores
 foram preservadas como versão 1, sem atribuir automaticamente os registros sem autor.
 
 [Contrato, migração e evidências B07](docs/tcc/B07_EXERCICIOS_VERSOES.md).
-F02–F04 integram login/turmas, autoria, versões e visibilidade no React
-`../codelab-web`; cadastro visual de alunos continua pendente.
+A interface React dessas rotas fica em `../codelab-web`.
 
 ## Casos públicos/ocultos e comparação — B08
 

@@ -58,10 +58,10 @@ async function readInput(): Promise<unknown> {
 async function main(): Promise<void> {
   if (process.argv.length !== 2) throw new BadRequestException();
   const input: unknown = await readInput();
-  const dto: CreateUserDto = await createInputValidationPipe().transform(input, {
+  const dto = (await createInputValidationPipe().transform(input, {
     type: 'body',
     metatype: CreateUserDto,
-  });
+  })) as CreateUserDto;
   const app = await NestFactory.createApplicationContext(AppModule, {
     logger: false,
     abortOnError: false,
