@@ -3,7 +3,8 @@
 **Estado em 15 de dezembro de 2026:**
 
 - **Rails apagado**, a pedido do usuário, **sem backup novo** (decisão dele).
-- **Protótipo `/mvp`: retirada ainda proposta**, aguardando aprovação.
+- **Protótipo `/mvp` retirado**, a pedido do usuário (decisões D4 e D5 como
+  recomendadas).
 
 Corresponde à parte "retirada do Rails do fluxo ativo" do antigo R04
 (`judge0/docs/tcc/PLANO_DE_TRABALHO.md`).
@@ -61,69 +62,81 @@ Não foi tocado:
 O snapshot não foi apagado. Se ele também for apagado, a retirada não tem mais
 volta.
 
-## Proposta pendente — protótipo `/mvp`
+## Execução — protótipo `/mvp` (15/12/2026)
 
-### Inventário
+Pedido do usuário: "faça os commits e retire o mvp".
 
-| Item | Estado |
+**Antes:**
+
+- `judge0/public/mvp/` (3 arquivos, em Git desde `fc6e786`) era montado no
+  `server`, e `http://localhost:2358/mvp/` respondia 200.
+- Havia testes Playwright do protótipo (`test/browser/`,
+  `playwright.config.cjs`, `package.json`, `package-lock.json`, `.node-version`),
+  o job `browser` na CI e os modos `browser`/`all` de `scripts/test`.
+- O compose privado `.local/judge0/docker-compose.yml` também montava a pasta.
+
+**O que foi feito, nesta ordem:**
+
+1. Tag local anotada `prototipo-codelab-mvp` no `judge0`, no último commit que
+   contém o protótipo (`ea3e9e0`). Não foi enviada a nenhum remoto.
+2. Cópia do compose privado em `.local/retirada-mvp-2026-12-15/`. Depois, a
+   linha de montagem saiu dele e de `docker-compose.cgroups-v2.yml`.
+3. Remoção, no `judge0`:
+   - `public/mvp/`, os testes de navegador, `playwright.config.cjs`,
+     `package.json`, `package-lock.json` e `.node-version`;
+   - as pastas ignoradas `node_modules/` e `test-results/`;
+   - o job `browser` da CI;
+   - as entradas de Node/Playwright em `.gitignore` e `.dockerignore`.
+
+   `scripts/test` ficou com `unit` (padrão, também aceito como `all`) e
+   `sandbox`.
+4. **Reconstrução da imagem.** A montagem não bastava: o Dockerfile copia o
+   checkout inteiro (`COPY . .`), e a imagem `tcc-judge0:cgroups-v2` de 7/11
+   trazia `/api/public/mvp`.
+   - Antes, conferimos que `app/`, `config/` e os scripts da imagem eram iguais
+     ao `HEAD`; só documentação diferia.
+   - A nova imagem foi construída sob uma etiqueta provisória. As etapas
+     pesadas (apt, isolate e gems) vieram do cache; só a cópia do checkout foi
+     refeita.
+   - Ela passou nos testes Ruby (17 testes, 68 asserções) e no
+     `job_test.rb` (6 testes, 13 asserções).
+   - Depois virou `tcc-judge0:cgroups-v2`. A anterior ficou como
+     `tcc-judge0:cgroups-v2-antes-retirada-mvp`, para voltar atrás.
+5. **Recriação.** Com a fila do Judge0 vazia e nenhum worker ocupado, só
+   `server` e `worker` foram recriados
+   (`./scripts/local up -d --no-deps --wait server worker`). `db`, `redis` e o
+   volume `tcc-judge0_data` não foram tocados.
+6. **Documentação do `judge0`:**
+   - `README.md`, `docker/cgroups-v2/README.md` e `TESTING.md` deixaram de
+     citar o protótipo como disponível;
+   - `AGENTS.md` aponta o estado e a arquitetura para este repositório;
+   - `PROTOTIPO_INTERFACE.md` ganhou a nota de retirada;
+   - `PLANO_DE_TRABALHO.md`, `ARQUITETURA_NEST_REACT.md` e
+     `BACKEND_NESTJS_TAREFAS.md` de lá ganharam um aviso de histórico (D5).
+
+**Verificação:**
+
+| Verificação | Resultado |
 | --- | --- |
-| `judge0/public/mvp/` (3 arquivos) | Em Git desde `fc6e786`. Montado no serviço `server` por `docker-compose.cgroups-v2.yml`; `http://localhost:2358/mvp/` responde 200. |
-| Testes e CI do protótipo no `judge0` | `test/browser/` (3 arquivos), `playwright.config.cjs`, `package.json`, `package-lock.json`, `.node-version`, job `browser` em `.github/workflows/tests.yml` e os modos `browser`/`all` de `scripts/test`. |
-| Compose privado `.local/judge0/docker-compose.yml` | Também monta o `/mvp`, por caminho absoluto. Foi usado para criar `db` e `redis`. |
+| Judge0 depois da recriação | `/version`, `/docs` e `/isolate` 200; `/mvp/` e `/mvp/app.js` 404; 2 workers disponíveis; o `server` só monta `/judge0.conf` |
+| `./scripts/test` no `judge0` (imagem nova) | 17 testes, 68 asserções, sem falhas |
+| `bash -n` nos scripts e YAML da CI | aprovados |
+| `./scripts/test-backend-real` | **42/42** operações, 143 requisições, 9 execuções reais na imagem nova |
+| API e web de desenvolvimento | `ready` 200 e página 200, sem reconstrução |
 
-O `codelab-api` e o `codelab-web` não dependem do protótipo.
+O `./scripts/test sandbox` do `judge0` (bateria real de isolamento) não foi
+repetido. O código de execução da imagem é o mesmo de antes, e o fluxo real
+acima executou código de verdade na imagem nova.
 
-### Decisões
+**Como voltar atrás:**
 
-| # | Decisão | Recomendação | Alternativa |
-| --- | --- | --- | --- |
-| D4 | Protótipo `/mvp` | Tirar do `judge0` (código, montagem, testes e CI), com uma tag local `prototipo-codelab-mvp` no último commit que o contém | Só desmontar do servidor e manter os arquivos |
-| D5 | Plano antigo do `judge0` | Marcar `PLANO_DE_TRABALHO.md` como histórico e apontar para o plano da API | Reescrever o plano antigo |
+1. `git revert` do commit de retirada no `judge0` (ou
+   `git checkout prototipo-codelab-mvp -- public/mvp test/browser …`).
+2. Devolver a montagem aos dois compose. A cópia do privado está em
+   `.local/retirada-mvp-2026-12-15/`.
+3. Voltar a imagem com
+   `docker tag tcc-judge0:cgroups-v2-antes-retirada-mvp tcc-judge0:cgroups-v2`
+   e recriar `server` e `worker`.
 
-As decisões D1 a D3 (pasta, volume e imagens do Rails) foram resolvidas pelo
-usuário: apagar, sem backup.
-
-### Etapas
-
-**Pré-condição:** nenhuma turma ou avaliação real em andamento. A etapa 3
-reinicia o `server` do Judge0 por alguns segundos. O reconciliador da R2 conclui
-sozinho as avaliações pendentes, sem repetir `POST`.
-
-A ordem importa. Se a pasta sumir enquanto um Compose ainda a monta, o Docker
-cria no próximo `up` uma pasta vazia de root no lugar dela.
-
-1. Criar a tag local `prototipo-codelab-mvp` no `HEAD` atual do `judge0`
-   (`01d1638`). Não é enviada a nenhum remoto.
-2. Tirar a linha `./public/mvp:/api/public/mvp:ro` de
-   `docker-compose.cgroups-v2.yml` e a linha equivalente do compose privado
-   `.local/judge0/docker-compose.yml`, guardando antes uma cópia dele em
-   `.local/`.
-3. Recriar só o `server`: `cd judge0 && ./scripts/local up -d --no-deps --wait server`.
-   Conferir `/version` com 200 e `/mvp/` com 404. **Nunca** usar
-   `docker compose down`, `-v` ou `--remove-orphans` no projeto `tcc-judge0`.
-4. Apagar `public/mvp/`, `test/browser/`, `playwright.config.cjs`,
-   `package.json`, `package-lock.json` e `.node-version`; tirar o job `browser`
-   da CI e os modos `browser`/`all` de `scripts/test` (`all` passa a ser só
-   `unit`).
-5. Atualizar a documentação do `judge0`:
-   - `README.md` e `docker/cgroups-v2/README.md` (endereço do CodeLab e tabela
-     de edição);
-   - `TESTING.md` (seção do navegador);
-   - `AGENTS.md` (regra do protótipo);
-   - `docs/tcc/PROTOTIPO_INTERFACE.md`: nota de retirada, com a tag;
-   - `docs/tcc/PLANO_DE_TRABALHO.md` e `ARQUITETURA_NEST_REACT.md`: marcar como
-     histórico e apontar para o plano da API (D5).
-6. Verificar:
-   - `./scripts/test unit` e `bash -n` em `scripts/local` e `scripts/test` no
-     `judge0`;
-   - `./scripts/test-backend-real` no `codelab-api`: as 42 operações com o
-     Judge0 real, depois da recriação do `server`;
-   - API e web `ready`;
-   - `git diff --check`.
-7. Commits, só quando o usuário pedir: `judge0`
-   `chore: retire the CodeLab prototype from the executor` e `codelab-api`
-   `docs(plan): record Rails and prototype retirement`.
-
-**Como voltar atrás:** `git revert` do commit do `judge0` (ou
-`git checkout prototipo-codelab-mvp -- …`), devolver a montagem aos dois compose
-e recriar o `server`.
+A etiqueta da imagem anterior pode ser apagada quando o usuário quiser. Ela
+compartilha quase todas as camadas com a nova.
