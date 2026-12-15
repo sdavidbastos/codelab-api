@@ -3,7 +3,7 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
     "title": "CodeLab educational API",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "description": "Local MVP: NestJS HTTP API, cookie/CSRF sessions, versioned activities, explicit dispatch/polling and T05 feedback. No official grade, worker/outbox or public re-evaluation. Private engine tokens and hidden case diagnostics never enter student responses."
   },
   "servers": [
@@ -5301,6 +5301,7 @@
               "type": "string",
               "enum": [
                 "NO_SUBMISSION",
+                "NOT_DISPATCHED",
                 "OPERATIONAL",
                 "PROCESSING",
                 "PROGRAM_ERROR",
@@ -7490,6 +7491,7 @@
             "type": "string",
             "enum": [
               "OPERATIONAL",
+              "NOT_DISPATCHED",
               "PROCESSING",
               "PROGRAM_ERROR",
               "TIME_LIMIT",
@@ -7567,6 +7569,7 @@
             "type": "string",
             "enum": [
               "OPERATIONAL",
+              "NOT_DISPATCHED",
               "PROCESSING",
               "PROGRAM_ERROR",
               "TIME_LIMIT",
@@ -7994,6 +7997,11 @@
                 "minimum": 0,
                 "maximum": 2147483647
               },
+              "notDispatched": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
               "complete": {
                 "type": "integer",
                 "minimum": 0,
@@ -8019,6 +8027,7 @@
               "eligible",
               "submitted",
               "noSubmission",
+              "notDispatched",
               "complete",
               "pending",
               "operational",
@@ -8030,6 +8039,11 @@
             "additionalProperties": false,
             "properties": {
               "NO_SUBMISSION": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "NOT_DISPATCHED": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 2147483647
@@ -8067,6 +8081,7 @@
             },
             "required": [
               "NO_SUBMISSION",
+              "NOT_DISPATCHED",
               "OPERATIONAL",
               "PROCESSING",
               "PROGRAM_ERROR",
@@ -8138,6 +8153,7 @@
             "type": "string",
             "enum": [
               "NO_SUBMISSION",
+              "NOT_DISPATCHED",
               "OPERATIONAL",
               "PROCESSING",
               "PROGRAM_ERROR",

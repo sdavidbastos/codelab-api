@@ -374,6 +374,19 @@ testes normais/CI. O corpo JSON aceita até 1 MB.
 - **Logs:** falhas 5xx e 429 geram uma linha JSON com rota, status, classe e
   código do erro, sem mensagens, código de aluno, casos ou tokens.
 
+## Progresso e concorrência — R2
+
+- **Reconciliador:** `EVALUATION_RECONCILER_MS` (padrão 5000; 0 desliga; compose
+  `CODELAB_EVALUATION_RECONCILER_MS`) conclui avaliações de quem fechou a aba,
+  pela mesma reserva da consulta do aluno. Nunca despacha nem repete envio.
+- **`NOT_DISPATCHED`:** tentativa registrada e nunca enviada não esconde a
+  anterior no progresso docente; conta em `notDispatched` (contrato 0.3.0).
+- **Bloqueios:** turma e atividade em `FOR SHARE`, matrícula do aluno em
+  `FOR NO KEY UPDATE`; colegas não esperam uns pelos outros.
+- **Carga:** `./scripts/api test-load` simula 40 alunos (`CODELAB_LOAD_STUDENTS`
+  muda) com PostgreSQL descartável e executor simulado.
+  [Entrega e medições R2](docs/tcc/R2_PROGRESSO_CONCORRENCIA.md).
+
 A migração `20261215000100_practice_owner` vincula a prática à conta; execuções
 anônimas antigas ficam preservadas e inacessíveis. Aplique com `./scripts/api up`.
 [Entrega e evidências R1](docs/tcc/R1_PRONTIDAO_SALA.md).

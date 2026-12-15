@@ -1,10 +1,11 @@
 import { BadRequestException, ConflictException, HttpException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { SessionUser } from '../auth/auth-http.js';
 import { CreateAttemptDto, validAttemptSource } from './attempt.dto.js';
 import { attemptScope } from './attempt-access.js';
 import { attemptSelect, projectAttempt } from './attempt-projections.js';
-import { ATTEMPT_QUOTA, assertCooldown, assertNoRunInFlight, type AttemptQuota } from './attempt-quota.js';
+import { ATTEMPT_QUOTA, assertCooldown, assertNoRunInFlight, lockEnrollment, type AttemptQuota } from './attempt-quota.js';
 
 @Injectable()
 export class AttemptsService {
@@ -22,23 +23,36 @@ export class AttemptsService {
     if (!validAttemptSource(input.sourceCode)) {
       throw new BadRequestException('Código contém texto inválido ou excede o limite permitido.');
     }
-    return this.safe(() => this.prisma.$transaction(async tx => {
-      // Same first lock as enrollment changes (B06). Recheck membership AFTER
-      // acquiring it, because a revocation may have committed while we waited.
+    return this.safe(async () => {
+      try { return await this.register(activityId, input, studentId); }
+      catch (error: unknown) {
+        // Defensive: an identical request committed first despite the per-student lock.
+        // Running again turns it into the usual replay (or 409), never a 503.
+        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return this.register(activityId, input, studentId);
+        throw error;
+      }
+    });
+  }
+
+  private register(activityId: string, input: CreateAttemptDto, studentId: string) {
+    return this.prisma.$transaction(async tx => {
+      // R2 lock order: Classroom (shared) -> this student's Enrollment -> Activity (shared).
+      // Students no longer wait for each other. Enrollment changes (B06) still take the
+      // Classroom exclusively and so wait for us (and we for them); closing (B09) takes the
+      // Activity exclusively without waiting on Classroom.
       const classrooms = await tx.$queryRaw<{ id: string }[]>`
         SELECT c."id" FROM "Classroom" c JOIN "Activity" a ON a."classroomId" = c."id"
         WHERE a."id" = ${activityId}::uuid AND EXISTS (
           SELECT 1 FROM "Enrollment" e WHERE e."classroomId" = c."id"
           AND e."studentId" = ${studentId}::uuid AND e."revokedAt" IS NULL
-        ) FOR UPDATE OF c`;
+        ) FOR SHARE OF c`;
       if (!classrooms.length) throw new NotFoundException('Atividade não encontrada.');
       const classroomId = classrooms[0].id;
-      const enrollment = await tx.enrollment.findUnique({
-        where: { classroomId_studentId: { classroomId, studentId } }, select: { id: true, revokedAt: true },
-      });
+      // Serializes this student's own requests (requestId replays, R1 quota). Read after the
+      // Classroom lock, so a revocation committed while we waited is seen here.
+      const enrollment = await lockEnrollment(tx, { classroomId, studentId });
       if (!enrollment || enrollment.revokedAt) throw new NotFoundException('Atividade não encontrada.');
-      // Closing B09 locks this same activity, without ever waiting on Classroom.
-      await tx.$queryRaw`SELECT "id" FROM "Activity" WHERE "id" = ${activityId}::uuid FOR UPDATE`;
+      await tx.$queryRaw`SELECT "id" FROM "Activity" WHERE "id" = ${activityId}::uuid FOR SHARE`;
       const activity = await tx.activity.findUniqueOrThrow({ where: { id: activityId },
         select: { status: true, openedAt: true, questionVersionId: true } });
       if (activity.status === 'DRAFT') throw new NotFoundException('Atividade não encontrada.');
@@ -69,7 +83,7 @@ export class AttemptsService {
         } },
       }, select: attemptSelect });
       return projectAttempt(attempt);
-    }));
+    });
   }
 
   get(id: string, user: SessionUser) {

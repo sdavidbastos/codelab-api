@@ -69,9 +69,9 @@ PostgreSQL. O [relatório E01](E01_EXECUCAO_HTTP.md) distingue mocks e execuçã
 
 Versões publicadas e tentativas são imutáveis. Casos ocultos, seus gabaritos/saídas/erros e tokens do Judge0 ficam restritos ao servidor e ao docente autorizado. Projeções públicas são explícitas; código que imprime a entrada também não pode revelar casos ocultos.
 
-No fluxo mínimo planejado, o NestJS registra tentativa/casos no PostgreSQL, envia diretamente ao Judge0 e salva os tokens privados. A interface consulta o NestJS, que busca e persiste os resultados por HTTP. Fechar a página não cancela execuções já aceitas pelo Judge0; a atualização educacional aguarda nova consulta. Não iniciar tarefas soltas em memória após responder como substituto de um worker.
+No fluxo mínimo planejado, o NestJS registra tentativa/casos no PostgreSQL, envia diretamente ao Judge0 e salva os tokens privados. A interface consulta o NestJS, que busca e persiste os resultados por HTTP. Fechar a página não cancela execuções já aceitas pelo Judge0. Desde a R2, um reconciliador periódico em processo atualiza essas rodadas pela mesma reserva da consulta. Não iniciar tarefas soltas em memória após responder como substituto de um worker.
 
-SQL e HTTP não são uma transação atômica. Se a API cair durante o envio, pode haver aceitação incerta: guardar esse estado, preservar tokens conhecidos e exigir ação explícita para novo envio, sem retry cego. O MVP não promete recuperação automática de despacho nem consolidação sem consultas. Falhas operacionais/estados desconhecidos impedem percentual final; nunca remover casos do denominador. O domínio detalhado está na [referência da skill](../../.agents/skills/tcc-plataforma-typescript/references/dominio-e-avaliacao.md).
+SQL e HTTP não são uma transação atômica. Se a API cair durante o envio, pode haver aceitação incerta: guardar esse estado, preservar tokens conhecidos e exigir ação explícita para novo envio, sem retry cego. O MVP não promete recuperação automática de despacho; o reconciliador da R2 só consulta tokens já confirmados. Falhas operacionais/estados desconhecidos impedem percentual final; nunca remover casos do denominador. O domínio detalhado está na [referência da skill](../../.agents/skills/tcc-plataforma-typescript/references/dominio-e-avaliacao.md).
 
 Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdout, testes de peso igual e feedback formativo sem nota oficial. IA, ranking, plágio e coleta com pessoas não fazem parte do MVP autorizado.
 
@@ -212,7 +212,8 @@ quando um deles falha. Aceitação incerta não libera novo POST da mesma rodada
 Consulta GET própria usa reserva/frequência persistidas por rodada, busca apenas
 tokens conhecidos e aplica atualizações condicionais. Tokens/resultados privados
 ficam no servidor; projeção retorna somente resumo operacional. Não há fila,
-worker, tarefa solta após resposta ou processamento sem consulta. B13 ainda deve
+worker ou tarefa solta após resposta; desde a R2, o reconciliador periódico
+reaproveita a mesma consulta. B13 ainda deve
 consolidar e projetar feedback; registro/execução técnica não equivalem a nota.
 [Contrato, recuperação e evidências B12](B12_ENVIO_CONSULTA.md).
 
@@ -258,8 +259,8 @@ web). Bootstrap conta só sessões novas.
 
 A cota de tentativas, decidida pelo usuário, é uma rodada em andamento e 30 s
 entre envios, por aluno e atividade. Ela roda dentro das transações de registro
-(B11) e despacho (B12), sob o mesmo bloqueio de `Classroom`, e vem injetada por
-`ATTEMPT_QUOTA`. Uma rodada abandonada deixa de bloquear após 120 s.
+(B11) e despacho (B12), sob o lock do aluno (desde a R2, a matrícula), e vem
+injetada por `ATTEMPT_QUOTA`. Uma rodada abandonada deixa de bloquear após 120 s.
 
 A prática E01 passou a exigir conta: `CodeExecution.userId` (execuções anônimas
 antigas ficam inacessíveis), uma execução em andamento por conta, serializada
@@ -270,6 +271,23 @@ Toda 429 traz `retryAfterSeconds` e `Retry-After` (contrato 0.2.0).
 `ApiExceptionFilter` registra 5xx/429 como JSON com rota, status, classe e
 código do erro, sem mensagens, e devolve 500 opaco para erros inesperados.
 [Entrega e evidências R1](R1_PRONTIDAO_SALA.md).
+
+## Progresso e concorrência — R2
+
+Registro e despacho travam `Classroom` e `Activity` com `FOR SHARE` e a
+`Enrollment` do aluno com `FOR NO KEY UPDATE` (`lockEnrollment`): colegas não
+esperam uns pelos outros e cada aluno segue serializado. Matrículas (B06) e
+encerramento (B09) mantêm `FOR UPDATE`, na mesma ordem.
+
+`NOT_DISPATCHED` marca rodada registrada e nunca enviada. O progresso docente usa
+a última tentativa despachada; o aluno só com tentativa não despachada fica em
+`counts.notDispatched`, fora da participação (contrato 0.3.0).
+
+`EvaluationReconciler` roda a cada `EVALUATION_RECONCILER_MS` (padrão 5 s; 0
+desliga): expira despachos parados e atualiza até 20 rodadas pendentes por
+passada com `refreshRun`, sob a reserva `EvaluationRunTransport` da consulta do
+aluno. Nunca despacha nem repete POST.
+[Entrega e evidências R2](R2_PROGRESSO_CONCORRENCIA.md).
 
 ## Exercícios padrão
 

@@ -1,6 +1,6 @@
 // Public wire contracts, deliberately independent from Prisma/internal models.
 // Generated JSON/types are checked against this source and real HTTP responses.
-export const CONTRACT_VERSION = '0.2.0';
+export const CONTRACT_VERSION = '0.3.0';
 type Schema = Record<string, unknown>;
 const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
 const str = (maxLength?: number): Schema => ({ type: 'string', ...(maxLength === undefined ? {} : { maxLength }) });
@@ -14,8 +14,8 @@ const date: Schema = { type: 'string', format: 'date-time' };
 const bool: Schema = { type: 'boolean' };
 const policy = enumeration('judge0_text_rstrip_v1');
 const language = enumeration('python3');
-const category = enumeration('OPERATIONAL','PROCESSING','PROGRAM_ERROR','TIME_LIMIT','WRONG_ANSWER','ACCEPTED');
-const progressCategory = enumeration('NO_SUBMISSION','OPERATIONAL','PROCESSING','PROGRAM_ERROR','TIME_LIMIT','WRONG_ANSWER','ACCEPTED');
+const category = enumeration('OPERATIONAL','NOT_DISPATCHED','PROCESSING','PROGRAM_ERROR','TIME_LIMIT','WRONG_ANSWER','ACCEPTED');
+const progressCategory = enumeration('NO_SUBMISSION','NOT_DISPATCHED','OPERATIONAL','PROCESSING','PROGRAM_ERROR','TIME_LIMIT','WRONG_ANSWER','ACCEPTED');
 const pageFields = { total: int(), page: int(1,1000000), pageSize: int(1,50) };
 const page = (name: string) => object({ items: array(ref(name)), ...pageFields });
 const person = object({ id: uuid, name: str(120) });
@@ -83,8 +83,8 @@ const schemas: Record<string, Schema> = {
   OwnHistory: object({ items: array(ref('AttemptHistoryItem')), ...pageFields, latestAttemptId: nullable(uuid), observedAt: date }),
   TeacherHistory: object({ items: array(ref('AttemptHistoryItem')), ...pageFields, observedAt: date }),
   Ratio: object({ numerator: int(), denominator: int(), percentage: nullable({ type:'number',minimum:0,maximum:100 }) }),
-  Indicators: object({ counts: object(Object.fromEntries(['eligible','submitted','noSubmission','complete','pending','operational','allAccepted'].map(key=>[key,int()]))),
-    byCategory: object(Object.fromEntries(['NO_SUBMISSION','OPERATIONAL','PROCESSING','PROGRAM_ERROR','TIME_LIMIT','WRONG_ANSWER','ACCEPTED'].map(key=>[key,int()]))),
+  Indicators: object({ counts: object(Object.fromEntries(['eligible','submitted','noSubmission','notDispatched','complete','pending','operational','allAccepted'].map(key=>[key,int()]))),
+    byCategory: object(Object.fromEntries(['NO_SUBMISSION','NOT_DISPATCHED','OPERATIONAL','PROCESSING','PROGRAM_ERROR','TIME_LIMIT','WRONG_ANSWER','ACCEPTED'].map(key=>[key,int()]))),
     participation: ref('Ratio'), evaluationCoverage: ref('Ratio'), approvalAmongEvaluated: ref('Ratio'), approvalAmongParticipants: ref('Ratio') }),
   ProgressItem: object({ student: person, attemptCount: int(), latestAttempt: nullable(ref('AttemptHistoryItem')), category: progressCategory }),
   Progress: object({ activityId: uuid, questionVersionId: uuid, observedAt: date, acceptanceWindow: object({ from: nullable(date), through: nullable(date) }),

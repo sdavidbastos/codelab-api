@@ -18,9 +18,16 @@ describe('B13 deterministic consolidation under T05', () => {
   it.each([null,undefined,1,2,13,99,3.5,'3',{},[]])('treats unknown/completed malformed verdict %j as operational', status=>{
     expect(result(3,status)).toMatchObject({state:'INCOMPLETE',category:'OPERATIONAL',percentage:null,allAccepted:null,counts:{accepted:1,operational:1}});
   });
-  it.each(['PREPARED','DISPATCHING','QUEUED','RUNNING'])('keeps %s pending even with successful results', state=>{
+  it.each(['DISPATCHING','QUEUED','RUNNING'])('keeps %s pending even with successful results', state=>{
     const actual=consolidateAttempt(['a','b'],[completed('a',3),{...completed('b',3),state}],observed);
     expect(actual).toMatchObject({state:'PENDING',category:'PROCESSING',percentage:null,counts:{expected:2,accepted:1,pending:1}});
+  });
+  it('labels a never-dispatched battery NOT_DISPATCHED (pending, no percentage), below operational failures', () => {
+    const prepared=(id:string):CaseStatus=>({...completed(id,null),state:'PREPARED'});
+    expect(consolidateAttempt(['a','b'],[prepared('a'),prepared('b')],observed)).toEqual({state:'PENDING',category:'NOT_DISPATCHED',
+      counts:{expected:2,accepted:0,failed:0,pending:2,operational:0},percentage:null,allAccepted:null});
+    expect(consolidateAttempt(['a','b'],[prepared('a'),{...completed('b',3),state:'QUEUED'}],observed).category).toBe('NOT_DISPATCHED');
+    expect(consolidateAttempt(['a','b'],[prepared('a'),{...completed('b',3),state:'ERROR'}],observed).category).toBe('OPERATIONAL');
   });
   it.each(['ERROR','REJECTED','DISPATCH_UNCERTAIN','UNKNOWN'])('prioritizes operational %s over pending work and program errors', state=>{
     expect(consolidateAttempt(['a','b','c'],[{...completed('a',3),state},completed('b',6),{...completed('c',3),state:'QUEUED'}],observed)).toMatchObject({category:'OPERATIONAL',percentage:null});
@@ -42,11 +49,18 @@ describe('B13 deterministic consolidation under T05', () => {
   });
   it('reproduces the explicit T05 N=8, S=6, C=4, P=1, F=1, A=2 example', () => {
     const actual=participationIndicators(['ACCEPTED','ACCEPTED','WRONG_ANSWER','PROGRAM_ERROR','PROCESSING','OPERATIONAL','NO_SUBMISSION','NO_SUBMISSION']);
-    expect(actual.counts).toEqual({eligible:8,submitted:6,noSubmission:2,complete:4,pending:1,operational:1,allAccepted:2});
+    expect(actual.counts).toEqual({eligible:8,submitted:6,noSubmission:2,notDispatched:0,complete:4,pending:1,operational:1,allAccepted:2});
     expect(actual.participation).toEqual({numerator:6,denominator:8,percentage:75});
     expect(actual.evaluationCoverage).toEqual({numerator:4,denominator:6,percentage:66.67});
     expect(actual.approvalAmongEvaluated).toEqual({numerator:2,denominator:4,percentage:50});
     expect(actual.approvalAmongParticipants).toEqual({numerator:2,denominator:6,percentage:33.33});
+  });
+  it('counts a student with only never-dispatched attempts apart, outside participation and coverage', () => {
+    const actual=participationIndicators(['ACCEPTED','PROCESSING','NOT_DISPATCHED','NO_SUBMISSION']);
+    expect(actual.counts).toEqual({eligible:4,submitted:2,noSubmission:1,notDispatched:1,complete:1,pending:1,operational:0,allAccepted:1});
+    expect(actual.byCategory).toMatchObject({NOT_DISPATCHED:1,PROCESSING:1,NO_SUBMISSION:1,ACCEPTED:1});
+    expect(actual.participation).toEqual({numerator:2,denominator:4,percentage:50});
+    expect(actual.evaluationCoverage).toEqual({numerator:1,denominator:2,percentage:50});
   });
   it('returns no data for every zero denominator', () => {
     const actual=participationIndicators([]);
@@ -70,6 +84,7 @@ describe('B13 explicit feedback projection', () => {
   });
   it('does not label operational failure as wrong answer or official grade', () => {
     expect(feedbackMessage('OPERATIONAL')).toContain('não representa reprovação');expect(feedbackMessage('ACCEPTED')).toContain('sem atribuir nota oficial');
+    expect(feedbackMessage('NOT_DISPATCHED')).toContain('ainda não foi enviada');
   });
   it('bounds text and omits non-text/invalid timing/memory diagnostics rather than serializing raw objects', () => {
     const input={...cases[1],results:[{state:'COMPLETED',updatedAt:observed,result:{status:{id:4},stdout:'x'.repeat(65537),stderr:{private:secret},compileOutput:null,time:'NaN',memory:-1}}]};

@@ -32,12 +32,13 @@ compose_api() {
 case "${1:-help}" in
     help|--help|-h)
         cat <<'HELP'
-Usage: ./scripts/api <init|up|test|test-db|create-teacher|starter-questions|migrate|db-status|logs|ps|stop>
+Usage: ./scripts/api <init|up|test|test-db|test-load|create-teacher|starter-questions|migrate|db-status|logs|ps|stop>
   init  Generate private local credentials once; preserve them with the database
   up    Build, migrate and start the API/database at http://localhost:3001/api/health;
         then give every teacher the starter exercises they lack
   test  Typecheck, build and run fast API tests without external network
   test-db  Run Prisma integration tests in a disposable PostgreSQL stack
+  test-load  Run the classroom burst test (40 students) in a disposable PostgreSQL stack
   create-teacher  Create a teacher locally (hidden password prompt; JSON stdin for automation),
         with the starter exercises
   starter-questions  Give every teacher the starter exercises they lack (idempotent)
@@ -55,6 +56,7 @@ HELP
         docker run --rm --network none tcc-nest-api:test
         ;;
     test-db) ./scripts/test-api-db ;;
+    test-load) ./scripts/test-api-db load ;;
     create-teacher)
         if [[ -t 0 && -t 1 ]]; then
             compose_api exec api node dist/cli/create-teacher.js

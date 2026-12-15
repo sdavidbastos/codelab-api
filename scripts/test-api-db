@@ -27,4 +27,9 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 docker build --target test -t tcc-nest-api:test -f Dockerfile .
 compose_test up -d --wait db-test
-compose_test run --rm integration
+if [[ "${1:-}" == "load" ]]; then
+    # R2 burst test: same disposable database, opt-in because it takes about a minute.
+    compose_test run --rm -e CODELAB_LOAD_STUDENTS integration sh -c 'npm run db:deploy && npm run test:load'
+else
+    compose_test run --rm integration
+fi

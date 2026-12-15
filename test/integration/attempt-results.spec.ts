@@ -116,7 +116,7 @@ describe('B13 consolidated results/history/teacher indicators with disposable Po
     const {activity}=await setup();const attempt=await submit(activity.id);await seed(attempt.id,[3,state]);
     const response=(await http().get(results(attempt.id)).expect(200)).body;
     expect(response.summary.percentage).toBeNull();expect(response.summary.allAccepted).toBeNull();expect(response.summary.counts.expected).toBe(2);
-    expect(response.summary.category).toBe(state==='QUEUED'||state==='PREPARED'?'PROCESSING':'OPERATIONAL');
+    expect(response.summary.category).toBe(state==='QUEUED'?'PROCESSING':state==='PREPARED'?'NOT_DISPATCHED':'OPERATIONAL');
   });
   it.each([13,99])('keeps persisted unknown terminal verdict %i operational, even when B12 technical states are completed',async status=>{
     const {activity}=await setup();const attempt=await submit(activity.id);await seed(attempt.id,[3,status]);
@@ -134,7 +134,7 @@ describe('B13 consolidated results/history/teacher indicators with disposable Po
   it('uses the latest run by default and preserves explicit historical run results during a pending reevaluation fixture',async()=>{
     const {activity,version}=await setup();const attempt=await submit(activity.id);const before=await seed(attempt.id,[3,3]);
     await prisma.evaluationRun.create({data:{attemptId:attempt.id,questionVersionId:version.id,number:2,cases:{create:before.cases.map(item=>({testCaseId:item.testCaseId}))}}});
-    expect((await http().get(results(attempt.id)).expect(200)).body).toMatchObject({run:{number:2},summary:{category:'PROCESSING',percentage:null}});
+    expect((await http().get(results(attempt.id)).expect(200)).body).toMatchObject({run:{number:2},summary:{category:'NOT_DISPATCHED',percentage:null}});
     expect((await http().get(`/api/attempts/${attempt.id}/runs/1/results`).expect(200)).body).toMatchObject({run:{number:1},summary:{percentage:100}});
     await http().get(`/api/attempts/${attempt.id}/runs/3/results`).expect(404);
   });
@@ -163,7 +163,7 @@ describe('B13 consolidated results/history/teacher indicators with disposable Po
     const {activity}=await setup([student,peer,third,absent]);const a=await submit(activity.id);await seed(a.id,[3,3]);const b=await submit(activity.id,peer);await seed(b.id,[3,'QUEUED']);const c=await submit(activity.id,third);await seed(c.id,[3,'ERROR']);
     const response=(await http(teacher).get(progress(activity.id)+'?pageSize=1&category=NO_SUBMISSION').expect(200)).body;
     expect(response.universe).toMatchObject({rule:'ACTIVE_ENROLLMENTS_AT_OBSERVATION',size:4,studentId:null});
-    expect(response.indicators.counts).toEqual({eligible:4,submitted:3,noSubmission:1,complete:1,pending:1,operational:1,allAccepted:1});
+    expect(response.indicators.counts).toEqual({eligible:4,submitted:3,noSubmission:1,notDispatched:0,complete:1,pending:1,operational:1,allAccepted:1});
     expect(response.indicators.participation).toEqual({numerator:3,denominator:4,percentage:75});expect(response.indicators.approvalAmongEvaluated).toEqual({numerator:1,denominator:1,percentage:100});
     expect(response.indicators.approvalAmongParticipants).toEqual({numerator:1,denominator:3,percentage:33.33});
     expect(response.total).toBe(1);expect(response.items[0]).toMatchObject({student:{id:absent.userId},latestAttempt:null,attemptCount:0,category:'NO_SUBMISSION'});expect(JSON.stringify(response)).not.toContain(secret);
@@ -174,6 +174,22 @@ describe('B13 consolidated results/history/teacher indicators with disposable Po
     const {activity}=await setup();const first=await submit(activity.id);await seed(first.id,[3,3]);const next=await submit(activity.id);await seed(next.id,[3,'ERROR']);
     const response=(await http(teacher).get(progress(activity.id)).expect(200)).body;
     expect(response.items[0]).toMatchObject({attemptCount:2,latestAttempt:{id:next.id,summary:{percentage:null}},category:'OPERATIONAL'});expect(response.indicators.counts.allAccepted).toBe(0);
+  });
+  it('R2: a newer never-dispatched attempt does not hide the latest dispatched one; only-undispatched students are counted apart',async()=>{
+    const {activity}=await setup([student,peer,third]);
+    const a=await submit(activity.id);await seed(a.id,[3,3]);const b=await submit(activity.id);const c=await submit(activity.id,peer);
+    const response=(await http(teacher).get(progress(activity.id)).expect(200)).body;
+    const byStudent=new Map(response.items.map((item:{student:{id:string}})=>[item.student.id,item]));
+    expect(byStudent.get(student.userId)).toMatchObject({attemptCount:2,latestAttempt:{id:a.id,summary:{category:'ACCEPTED',percentage:100}},category:'ACCEPTED'});
+    expect(byStudent.get(peer.userId)).toMatchObject({attemptCount:1,latestAttempt:{id:c.id,summary:{category:'NOT_DISPATCHED',percentage:null}},category:'NOT_DISPATCHED'});
+    expect(byStudent.get(third.userId)).toMatchObject({attemptCount:0,latestAttempt:null,category:'NO_SUBMISSION'});
+    expect(response.indicators.counts).toEqual({eligible:3,submitted:1,noSubmission:1,notDispatched:1,complete:1,pending:0,operational:0,allAccepted:1});
+    expect(response.indicators.byCategory).toMatchObject({ACCEPTED:1,NOT_DISPATCHED:1,NO_SUBMISSION:1,PROCESSING:0});
+    expect(response.indicators.participation).toEqual({numerator:1,denominator:3,percentage:33.33});
+    const filtered=(await http(teacher).get(progress(activity.id)+'?category=NOT_DISPATCHED').expect(200)).body;
+    expect(filtered.items.map((item:{student:{id:string}})=>item.student.id)).toEqual([peer.userId]);expect(filtered.indicators).toEqual(response.indicators);
+    // The student's own history still lists the newer attempt, labeled for what it is.
+    expect((await http().get(history(activity.id)).expect(200)).body.items[0]).toMatchObject({id:b.id,summary:{category:'NOT_DISPATCHED'}});
   });
   it('excludes revoked students from the current universe and restores their retained latest attempt upon reactivation',async()=>{
     const {activity,classroom}=await setup([student,peer]);const attempt=await submit(activity.id);await seed(attempt.id,[3,3]);
@@ -230,13 +246,15 @@ describe('B13 consolidated results/history/teacher indicators with disposable Po
       let waiting=false;
       for(let i=0;i<100&&!waiting;i++){
         const rows=await prisma.$queryRaw<{count:number}[]>`SELECT count(*)::int AS "count" FROM pg_stat_activity
-          WHERE datname=current_database() AND usename=current_user AND wait_event_type='Lock' AND query LIKE '%FOR UPDATE OF c%'`;
+          WHERE datname=current_database() AND usename=current_user AND wait_event_type='Lock' AND query LIKE '%FOR SHARE OF c%'`;
         waiting=rows[0].count>0;if(!waiting)await delay(10);
       }
       expect(waiting).toBe(true);
     }finally{unlock();}
     const openedAt=await lock;const response=await pending;expect(response.status).toBe(201);expect(Date.parse(response.body.createdAt)).toBeGreaterThanOrEqual(openedAt.getTime());
-    expect((await http(teacher).get(progress(activity.id)).expect(200)).body.indicators.counts.submitted).toBe(1);
+    // Inside the window (eligible); registered but not dispatched, so counted apart since R2.
+    const after=(await http(teacher).get(progress(activity.id)).expect(200)).body;
+    expect(after.items[0]).toMatchObject({attemptCount:1,category:'NOT_DISPATCHED'});expect(after.indicators.counts).toMatchObject({submitted:0,notDispatched:1});
   });
   it('sanitizes actual database failures on result, history and progress paths',async()=>{
     const url=new URL(testUrl);url.port='1';const database=new PrismaService(new ConfigService({DATABASE_URL:url.toString()}));const service=new AttemptResultsService(database);

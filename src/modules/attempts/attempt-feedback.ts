@@ -6,6 +6,7 @@ export function storedStatusId(value: unknown): unknown {
 }
 const MESSAGES = {
   OPERATIONAL: 'A avaliação está incompleta por uma ocorrência operacional. Este resultado não representa reprovação.',
+  NOT_DISPATCHED: 'A tentativa foi registrada, mas ainda não foi enviada para avaliação.',
   PROCESSING: 'A avaliação ainda está pendente. Consulte novamente para acompanhar o resultado.',
   PROGRAM_ERROR: 'Revise a sintaxe, a leitura dos dados e as operações do programa. Use os exemplos públicos para depurar.',
   TIME_LIMIT: 'Revise repetições e condições de parada. O programa excedeu o tempo disponível.',

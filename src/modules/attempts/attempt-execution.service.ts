@@ -50,24 +50,33 @@ export class AttemptExecutionService {
   get(attemptId: string, user: SessionUser) {
     return this.safe(attemptId, async () => {
       const before = await this.store.read(attemptId, user);
-      await this.store.expireDispatch(before.id);
-      const claimed = await this.store.claimPoll(before.id);
-      if (claimed) {
-        let outcomes: BatchPollResult[];
-        try { outcomes = await this.judge.pollBatch(claimed.items); }
-        catch { outcomes = []; }
-        // Correlation stays within the exact requested ID/token pairs. The B10
-        // adapter validates HTTP results; this also guards a substituted port.
-        const matching = claimed.items.flatMap(item => {
-          const matches = outcomes.filter(outcome => outcome.id === item.id && outcome.token === item.token);
-          return matches.length === 1 ? [matches[0]] : [];
-        });
-        await this.store.savePoll(claimed.runId, matching);
-        // If persistence fails/crashes, the durable lease expires naturally.
-        // A late request may not release a newer request's polling lease.
-        await this.store.releasePoll(claimed.runId, claimed.leaseId);
-      }
+      await this.refreshRun(before.id);
       return executionSummary(attemptId, await this.store.read(attemptId, user));
     });
+  }
+
+  /**
+   * Expires a stale dispatch and, when the run's polling slot is free, asks the executor once.
+   * Shared by student polls and the R2 reconciler; the durable lease keeps it to one GET per run
+   * at a time across tabs and processes. Returns whether the executor was consulted.
+   */
+  async refreshRun(runId: string): Promise<boolean> {
+    await this.store.expireDispatch(runId);
+    const claimed = await this.store.claimPoll(runId);
+    if (!claimed) return false;
+    let outcomes: BatchPollResult[];
+    try { outcomes = await this.judge.pollBatch(claimed.items); }
+    catch { outcomes = []; }
+    // Correlation stays within the exact requested ID/token pairs. The B10
+    // adapter validates HTTP results; this also guards a substituted port.
+    const matching = claimed.items.flatMap(item => {
+      const matches = outcomes.filter(outcome => outcome.id === item.id && outcome.token === item.token);
+      return matches.length === 1 ? [matches[0]] : [];
+    });
+    await this.store.savePoll(claimed.runId, matching);
+    // If persistence fails/crashes, the durable lease expires naturally.
+    // A late request may not release a newer request's polling lease.
+    await this.store.releasePoll(claimed.runId, claimed.leaseId);
+    return true;
   }
 }

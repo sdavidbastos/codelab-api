@@ -123,6 +123,7 @@ Uma reserva no PostgreSQL impede consultas concorrentes da mesma rodada entre
 abas/usuários/processos. Durante HTTP/persistência, ela dura até **15 segundos**;
 após sucesso (inclusive resposta indisponível), o intervalo é **1 segundo**.
 Se a API cair ou a gravação falhar, a reserva expira sem ação em background.
+Desde a R2, o reconciliador usa esta mesma reserva.
 Uma requisição antiga não libera a reserva de uma requisição mais recente.
 
 GETs ausentes/malformados/transitoriamente indisponíveis preservam estado e
@@ -134,7 +135,9 @@ aceito artificial. Casos ausentes continuam previstos no conjunto original.
 
 Fechar a página pausa as consultas educacionais; as execuções já aceitas
 continuam no Judge0. Reabrir a página e consultar usa os tokens persistidos.
-Sem consultas, não existe consolidação ou atualização em segundo plano no Nest.
+Sem consultas, não existia atualização em segundo plano no Nest. Desde a R2, o
+reconciliador em processo consulta essas rodadas sozinho
+([R2](R2_PROGRESSO_CONCORRENCIA.md)).
 
 ## Migração e verificação
 

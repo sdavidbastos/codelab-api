@@ -91,4 +91,13 @@ describe('API environment', () => {
   it.each(['true', '-1', '4', '1.5', 'loopback', ''])('rejects proxy trust %s other than a hop count', TRUST_PROXY_HOPS => {
     expect(() => validateEnvironment({ DATABASE_URL, TRUST_PROXY_HOPS })).toThrow('Configuração inválida: TRUST_PROXY_HOPS.');
   });
+  it('runs the evaluation reconciler every 5 s by default, disabled by default in tests, 0 or 1–60 s when set', () => {
+    expect(validateEnvironment({ DATABASE_URL }).EVALUATION_RECONCILER_MS).toBe(5000);
+    expect(validateEnvironment({ DATABASE_URL, EVALUATION_RECONCILER_MS: '0' }).EVALUATION_RECONCILER_MS).toBe(0);
+    expect(validateEnvironment({ NODE_ENV: 'test', TEST_DATABASE_URL }).EVALUATION_RECONCILER_MS).toBe(0);
+    expect(validateEnvironment({ DATABASE_URL, EVALUATION_RECONCILER_MS: '60000' }).EVALUATION_RECONCILER_MS).toBe(60000);
+  });
+  it.each(['999', '60001', '-1', '1.5', 'off', '', '1000000'])('rejects reconciler period %s', EVALUATION_RECONCILER_MS => {
+    expect(() => validateEnvironment({ DATABASE_URL, EVALUATION_RECONCILER_MS })).toThrow('Configuração inválida: EVALUATION_RECONCILER_MS.');
+  });
 });

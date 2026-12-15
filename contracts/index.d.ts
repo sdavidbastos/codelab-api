@@ -1,4 +1,4 @@
-/** Generated from CodeLab OpenAPI 0.2.0. Do not edit. */
+/** Generated from CodeLab OpenAPI 0.3.0. Do not edit. */
 export interface paths {
     "/openapi.json": {
         parameters: {
@@ -1130,7 +1130,7 @@ export interface components {
             /** @enum {string} */
             state: "COMPLETE" | "PENDING" | "INCOMPLETE";
             /** @enum {string} */
-            category: "OPERATIONAL" | "PROCESSING" | "PROGRAM_ERROR" | "TIME_LIMIT" | "WRONG_ANSWER" | "ACCEPTED";
+            category: "OPERATIONAL" | "NOT_DISPATCHED" | "PROCESSING" | "PROGRAM_ERROR" | "TIME_LIMIT" | "WRONG_ANSWER" | "ACCEPTED";
             counts: components["schemas"]["Counts"];
             percentage: number | null;
             allAccepted: boolean | null;
@@ -1145,7 +1145,7 @@ export interface components {
             expectedOutput: string;
             explanation: string;
             /** @enum {string} */
-            category: "OPERATIONAL" | "PROCESSING" | "PROGRAM_ERROR" | "TIME_LIMIT" | "WRONG_ANSWER" | "ACCEPTED";
+            category: "OPERATIONAL" | "NOT_DISPATCHED" | "PROCESSING" | "PROGRAM_ERROR" | "TIME_LIMIT" | "WRONG_ANSWER" | "ACCEPTED";
             statusId: (3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 14) | null;
             stdout: string | null;
             stderr: string | null;
@@ -1227,6 +1227,7 @@ export interface components {
                 eligible: number;
                 submitted: number;
                 noSubmission: number;
+                notDispatched: number;
                 complete: number;
                 pending: number;
                 operational: number;
@@ -1234,6 +1235,7 @@ export interface components {
             };
             byCategory: {
                 NO_SUBMISSION: number;
+                NOT_DISPATCHED: number;
                 OPERATIONAL: number;
                 PROCESSING: number;
                 PROGRAM_ERROR: number;
@@ -1255,7 +1257,7 @@ export interface components {
             attemptCount: number;
             latestAttempt: components["schemas"]["AttemptHistoryItem"] | null;
             /** @enum {string} */
-            category: "NO_SUBMISSION" | "OPERATIONAL" | "PROCESSING" | "PROGRAM_ERROR" | "TIME_LIMIT" | "WRONG_ANSWER" | "ACCEPTED";
+            category: "NO_SUBMISSION" | "NOT_DISPATCHED" | "OPERATIONAL" | "PROCESSING" | "PROGRAM_ERROR" | "TIME_LIMIT" | "WRONG_ANSWER" | "ACCEPTED";
         };
         Progress: {
             /** Format: uuid */
@@ -5034,7 +5036,7 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 studentId?: string;
-                category?: "NO_SUBMISSION" | "OPERATIONAL" | "PROCESSING" | "PROGRAM_ERROR" | "TIME_LIMIT" | "WRONG_ANSWER" | "ACCEPTED";
+                category?: "NO_SUBMISSION" | "NOT_DISPATCHED" | "OPERATIONAL" | "PROCESSING" | "PROGRAM_ERROR" | "TIME_LIMIT" | "WRONG_ANSWER" | "ACCEPTED";
             };
             header?: never;
             path: {

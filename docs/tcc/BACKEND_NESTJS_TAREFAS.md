@@ -4,7 +4,7 @@ Data: 7 de novembro de 2026. Orientação do usuário: começar pelo backend e e
 
 O React fica para sua etapa própria. O backend está em `codelab-api`, com Git/lockfile/Docker/CI próprios; o executor permanece em `judge0`. A separação foi solicitada após a B01. Isso não declara concluída toda a transição de produto. Os serviços Rails existentes permanecem recuperáveis durante a substituição.
 
-**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05/B06/B07/B08/B09/B10/B11/B12/B13/B14 e R1 concluídas; restam os **ajustes R2–R3 da revisão de 15/12** (abaixo) e a **B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
+**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05/B06/B07/B08/B09/B10/B11/B12/B13/B14, R1 e R2 concluídas; restam o **ajuste R3 da revisão de 15/12** (abaixo) e a **B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
 
 **Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local; desde a R1 ela exige conta, por decisão do usuário. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01 e B05–B14 entregues; seguem os ajustes da revisão e a B15.
 
@@ -50,7 +50,8 @@ B14 não exige o frontend pronto nem conclui sozinha a validação de experiênc
 - [x] **B14 — concluída.** OpenAPI 3.1 com inventário de rotas e schemas estritos, artefatos `@codelab/api-contract` verificados, limite JSON de 1 MB e fluxo HTTP completo com contas sintéticas, banco descartável e **Judge0 real** (41/41 operações, reinício, privacidade dos ocultos). **521 testes rápidos + 212 integrações + fluxo real aprovados**; sem migração nova. [Contrato e evidências](B14_CONTRATO_INTEGRACAO.md).
 - [x] **R1 — concluída.** Limites pelo endereço real atrás do proxy (`TRUST_PROXY_HOPS`), cota de tentativas (uma rodada em andamento e 30 s entre envios), prática com conta e cota própria, 429 com `retryAfterSeconds`/`Retry-After` (contrato 0.2.0) e filtro global com logs sem dados sensíveis. **535 testes rápidos + 224 integrações + fluxo real 41/41**. [Entrega e evidências](R1_PRONTIDAO_SALA.md).
 - [x] **Exercícios padrão — concluídos (pedido do usuário, fora da sequência).** Seis exercícios introdutórios publicados para todo professor, idempotente por `Question.starterKey`, entregues por `./scripts/api up`/`create-teacher`/`starter-questions`. **578 testes rápidos + 231 integrações**; migração `20261215000200_starter_questions`. [Detalhes](../../README.md#exercícios-padrão).
-- [ ] **B15 — pendente.** Após os ajustes R2–R3 da revisão, com revisão da entrega anterior.
+- [x] **R2 — concluída.** Categoria `NOT_DISPATCHED` e progresso pela última tentativa despachada (contrato 0.3.0), turma/atividade em `FOR SHARE` com lock por aluno, conflito de unicidade como replay e reconciliador em processo (`EVALUATION_RECONCILER_MS`). Carga com 40 e 80 alunos sem 5xx. **596 testes rápidos + 236 integrações + fluxo real 41/41**; sem migração nova. [Entrega e evidências](R2_PROGRESSO_CONCORRENCIA.md).
+- [ ] **B15 — pendente.** Após o ajuste R3 da revisão, com revisão da entrega anterior.
 
 B10 completa o transporte; B11 registra tentativas; B12 despacha/consulta; B13
 consolida e apresenta resultados/histórico/indicadores autorizados. A prática
@@ -67,25 +68,26 @@ fatia por vez:
   global com logs estruturados sem código, gabaritos ou tokens. Decisões do
   usuário: uma rodada em andamento e 30 s entre envios; prática exige login.
   [Entrega](R1_PRONTIDAO_SALA.md).
-- **R2 — progresso e concorrência.** Tentativa registrada e nunca despachada não
-  pode esconder a anterior no progresso docente; registro/despacho com `FOR SHARE`
-  em turma/atividade e replay idempotente em vez de 503; teste de carga com cerca
-  de 40 alunos. Decisão do usuário: atualização sem o navegador do aluno
-  (disparada pelo professor ou reconciliador leve em processo).
+- **R2 — progresso e concorrência — concluída.** Categoria `NOT_DISPATCHED`, e o
+  progresso docente usa a última tentativa despachada; turma/atividade em
+  `FOR SHARE` com lock por aluno na matrícula; conflito de unicidade vira replay;
+  reconciliador leve em processo (`EVALUATION_RECONCILER_MS`) conclui avaliações
+  de quem fechou a aba; teste de carga com 40 e 80 alunos. Decisão do usuário:
+  reconciliador em processo, não disparado pelo professor.
+  [Entrega](R2_PROGRESSO_CONCORRENCIA.md).
 - **R3 — manutenção (pode integrar a B15).** ESLint/Prettier na API, remoção de
   `compareTextOutput` (código morto com regex quadrática), máquina de estados de
   `CaseResult` centralizada e status do projeto num único lugar.
 
-**Próxima tarefa do backend: R2 — progresso e concorrência.** Antes, perguntar
-ao usuário a decisão pendente (atualização sem o navegador do aluno). Não declarar validação
-de experiência/T21 apenas pelo contrato ou pelos testes da API.
+**Próxima tarefa do backend: R3 — manutenção** (pode integrar a B15). Não declarar
+validação de experiência/T21 apenas pelo contrato ou pelos testes da API.
 
 ## Fluxo mínimo de avaliação planejado
 
 1. O cliente registra código via POST B11 com requestId. O servidor autentica, verifica vínculo/atividade e registra tentativa/rodada/casos no PostgreSQL. A interface React desse fluxo ainda está pendente.
 2. O cliente solicita POST `/api/attempts/:id/dispatch`. NestJS reserva o despacho, envia o lote ao Judge0 por HTTP fora da transação e guarda tokens internamente antes de responder, sem aguardar a conclusão das execuções.
 3. O cliente consulta GET `/api/attempts/:id/evaluation`; NestJS limita a frequência no PostgreSQL, consulta tokens conhecidos, persiste e devolve resumo operacional autorizado. GET `/api/attempts/:id/results` apresenta consolidação e feedback B13, sem novo HTTP ao motor.
-4. Fechar a página interrompe o polling, mas o Judge0 continua as execuções já aceitas. A atualização no banco educacional ocorre na próxima consulta; não há processamento automático em background no NestJS.
+4. Fechar a página interrompe o polling, mas o Judge0 continua as execuções já aceitas. Desde a R2, o reconciliador em processo (`EVALUATION_RECONCILER_MS`) consulta as rodadas pendentes com a mesma reserva da consulta do aluno e grava os resultados; ele nunca despacha nem repete POST.
 5. Se a API cair durante o envio e a aceitação ficar incerta, registrar essa condição e permitir ação explícita do usuário; não repetir POST automaticamente. Tokens já salvos permitem consultas após reinício. Falha operacional não vira resposta errada.
 
 B11–B13 entregam registro, transporte, consolidação e consultas no backend; B14 validou o fluxo integrado por HTTP com o motor real; a interface de avaliação continua pendente. Filas, outbox e recuperação automática de envios ficam para evolução posterior.

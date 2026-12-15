@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
 import { EnvironmentValidationError } from './config/environment.js';
+import { EvaluationReconciler } from './modules/attempts/evaluation-reconciler.js';
 import type { ApiEnvironment } from './config/environment.js';
 import { configureHttp } from './setup-http.js';
 
@@ -13,6 +14,8 @@ async function bootstrap(): Promise<void> {
   configureHttp(app, { trustProxyHops: config.getOrThrow<number>('TRUST_PROXY_HOPS') });
   app.enableShutdownHooks();
   await app.listen(config.getOrThrow<number>('API_PORT'), config.getOrThrow<string>('API_HOST'));
+  // Only the HTTP server reconciles; the CLIs share AppModule but never start it.
+  app.get(EvaluationReconciler).start();
 }
 
 void bootstrap().catch((error: unknown) => {

@@ -16,6 +16,8 @@ services:
       # The web nginx appends the client address (X-Forwarded-For); trust that one hop.
       # Port 3001 is published only on 127.0.0.1, so no remote client reaches the API directly.
       TRUST_PROXY_HOPS: "${CODELAB_TRUST_PROXY_HOPS:-1}"
+      # R2: refresh evaluations whose student closed the tab (0 disables).
+      EVALUATION_RECONCILER_MS: "${CODELAB_EVALUATION_RECONCILER_MS:-5000}"
       DATABASE_URL: "postgresql://codelab_api:${CODELAB_DB_PASSWORD:?Run ./scripts/api init}@codelab-db:5432/codelab_nest"
       JUDGE0_URL: "${CODELAB_JUDGE0_URL:-}"
       JUDGE0_AUTH_TOKEN: "${CODELAB_JUDGE0_AUTH_TOKEN:-}"

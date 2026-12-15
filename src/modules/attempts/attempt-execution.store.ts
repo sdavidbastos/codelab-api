@@ -6,7 +6,7 @@ import type { BatchPollResult, BatchSubmission, DispatchResult } from '../../int
 import type { SessionUser } from '../auth/auth-http.js';
 import { attemptScope } from './attempt-access.js';
 import { ACTIVE_CASE_STATES, POLL_INTERVAL_MS, POLL_LEASE_MS, STALE_DISPATCH_MS } from './attempt-execution-policy.js';
-import { ATTEMPT_QUOTA, assertNoRunInFlight, type AttemptQuota } from './attempt-quota.js';
+import { ATTEMPT_QUOTA, assertNoRunInFlight, lockEnrollment, type AttemptQuota } from './attempt-quota.js';
 
 const runSelect = {
   id: true, number: true, cases: { select: { state: true } },
@@ -30,13 +30,15 @@ export class AttemptExecutionStore {
 
   async claimDispatch(attemptId: string, user: SessionUser, metadata: { languageId: number; version: string }): Promise<DispatchPlan | null> {
     return this.prisma.$transaction(async tx => {
-      // Enrollment changes use the same first lock. No network while it is held.
-      const rows = await tx.$queryRaw<{ id: string }[]>`
-        SELECT c."id" FROM "Classroom" c JOIN "Attempt" a ON a."classroomId" = c."id"
+      // Same lock order as registration (see lockEnrollment). No network while held.
+      const rows = await tx.$queryRaw<{ id: string; enrollmentId: string }[]>`
+        SELECT c."id", a."enrollmentId" FROM "Classroom" c JOIN "Attempt" a ON a."classroomId" = c."id"
         JOIN "Enrollment" e ON e."id" = a."enrollmentId"
         WHERE a."id" = ${attemptId}::uuid AND a."studentId" = ${user.id}::uuid
-          AND e."revokedAt" IS NULL FOR UPDATE OF c`;
+          AND e."revokedAt" IS NULL FOR SHARE OF c`;
       if (!rows.length) throw new NotFoundException('Tentativa não encontrada.');
+      const enrollment = await lockEnrollment(tx, { id: rows[0].enrollmentId });
+      if (!enrollment || enrollment.revokedAt) throw new NotFoundException('Tentativa não encontrada.');
       const attempt = await tx.attempt.findFirst({ where: { id: attemptId, ...attemptScope(user) },
         select: { id: true, activityId: true, runs: { take: 1, orderBy: { number: 'desc' }, select: { id: true } } } });
       if (!attempt) throw new NotFoundException('Tentativa não encontrada.');
@@ -96,14 +98,32 @@ export class AttemptExecutionStore {
       data: { state: 'DISPATCH_UNCERTAIN', errorCode: 'DISPATCH_UNCERTAIN' } });
   }
 
+  // R2 reconciler: every stale dispatch at once (the per-run expireDispatch, without a run).
+  async expireStaleDispatches(now = new Date()) {
+    await this.prisma.caseResult.updateMany({ where: { state: 'DISPATCHING', updatedAt: { lt: new Date(now.getTime() - STALE_DISPATCH_MS) } },
+      data: { state: 'DISPATCH_UNCERTAIN', errorCode: 'DISPATCH_UNCERTAIN' } });
+  }
+
+  // R2 reconciler: runs waiting on the executor whose polling slot is free, the longest-waiting
+  // first (no transport row yet counts as due). IDs only; claimPoll still decides under its lease.
+  async dueRuns(limit: number, now = new Date()): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ runId: string }[]>`
+      SELECT c."runId" FROM "CaseResult" c LEFT JOIN "EvaluationRunTransport" t ON t."runId" = c."runId"
+      WHERE c."state" IN ('QUEUED', 'RUNNING') AND c."judgeToken" IS NOT NULL
+        AND (t."runId" IS NULL OR t."nextPollAt" <= ${now})
+      GROUP BY c."runId", t."nextPollAt" ORDER BY t."nextPollAt" ASC NULLS FIRST, c."runId" LIMIT ${limit}`;
+    return rows.map(row => row.runId);
+  }
+
   async claimPoll(runId: string) {
     return this.prisma.$transaction(async tx => {
       const items = await tx.caseResult.findMany({ where: { runId, state: { in: ACTIVE_CASE_STATES }, judgeToken: { not: null } },
         select: { id: true, judgeToken: true } });
       if (!items.length) return null;
       if (items.length > 20) throw new ConflictException('Bateria da rodada indisponível.');
-      // Lazy initialization supports pre-B12 runs. Dispatch metadata is never reset.
-      await tx.evaluationRunTransport.upsert({ where: { runId }, create: { runId }, update: {} });
+      // Lazy initialization supports pre-B12 runs. Dispatch metadata is never reset. ON CONFLICT
+      // DO NOTHING: concurrent polls of the same run (another tab, the reconciler) never collide.
+      await tx.evaluationRunTransport.createMany({ data: [{ runId }], skipDuplicates: true });
       const leaseId = randomUUID(); const now = new Date();
       const claimed = await tx.evaluationRunTransport.updateMany({ where: { runId, nextPollAt: { lte: now } },
         data: { nextPollAt: new Date(now.getTime() + POLL_LEASE_MS), pollLeaseId: leaseId } });

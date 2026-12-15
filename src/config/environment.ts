@@ -10,6 +10,7 @@ export interface ApiEnvironment {
   SESSION_COOKIE_SECURE: boolean;
   AUTH_ALLOWED_ORIGINS: string[];
   TRUST_PROXY_HOPS: number;
+  EVALUATION_RECONCILER_MS: number;
   JUDGE0_URL?: string;
   JUDGE0_AUTH_TOKEN?: string;
   JUDGE0_AUTH_HEADER?: string;
@@ -58,9 +59,14 @@ export function validateEnvironment(input: Record<string, unknown>): ApiEnvironm
   // X-Forwarded-For entries, counted from the right, are trusted; 0 uses the socket.
   const rawHops = String(input.TRUST_PROXY_HOPS ?? '0');
   if (!/^[0-3]$/.test(rawHops)) throw new EnvironmentValidationError(['TRUST_PROXY_HOPS']);
+  // R2 reconciler period: finishes evaluations whose student closed the tab. 0 disables it
+  // (the default in tests, which drive it explicitly); otherwise 1–60 s.
+  const rawReconciler = String(input.EVALUATION_RECONCILER_MS ?? (isTest ? '0' : '5000'));
+  const reconcilerMs = /^\d{1,5}$/.test(rawReconciler) ? Number(rawReconciler) : NaN;
+  if (!(reconcilerMs === 0 || (reconcilerMs >= 1000 && reconcilerMs <= 60000))) throw new EnvironmentValidationError(['EVALUATION_RECONCILER_MS']);
   const result: ApiEnvironment = { NODE_ENV: environment, API_HOST: host, API_PORT: port, DATABASE_URL: databaseUrl,
     SESSION_TTL_SECONDS: ttl, SESSION_COOKIE_SECURE: String(rawSecure) === 'true', AUTH_ALLOWED_ORIGINS: origins,
-    TRUST_PROXY_HOPS: Number(rawHops) };
+    TRUST_PROXY_HOPS: Number(rawHops), EVALUATION_RECONCILER_MS: reconcilerMs };
   const judgeUrl = isTest ? input.TEST_JUDGE0_URL : input.JUDGE0_URL;
   if (judgeUrl !== undefined && judgeUrl !== '') {
     try {

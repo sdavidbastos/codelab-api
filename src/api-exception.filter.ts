@@ -9,11 +9,11 @@ const fields = (value: unknown): Fields | undefined =>
 
 // Class and code only. Messages are never logged: database drivers may quote
 // stored values, and executor errors may echo source code or test input.
-function errorName(error: unknown): string {
+export function errorName(error: unknown): string {
   const name = error instanceof Error ? error.constructor.name || error.name : typeof error;
   return /^[A-Za-z0-9_]{1,60}$/.test(name) ? name : 'Unknown';
 }
-function errorCode(error: unknown): string | undefined {
+export function errorCode(error: unknown): string | undefined {
   for (let current = fields(error), depth = 0; current && depth < 3; current = fields(current.cause), depth++) {
     if (typeof current.code === 'string' && /^[A-Z0-9_]{1,40}$/.test(current.code)) return current.code;
   }

@@ -11,8 +11,25 @@ export const ATTEMPT_QUOTA = 'ATTEMPT_QUOTA';
 const IN_FLIGHT_STATES = ['DISPATCHING', 'QUEUED', 'RUNNING'] as const;
 interface Scope { studentId: string; activityId: string; now: number; excludeRunId?: string }
 
-// Callers hold the Classroom row lock shared by registration (B11) and dispatch
-// (B12), so two concurrent requests of the same student cannot both pass.
+/**
+ * The per-student lock (R2). Registration (B11) and dispatch (B12) take the Classroom row
+ * FOR SHARE, so students of a class no longer queue behind each other, and then this
+ * student's Enrollment row FOR NO KEY UPDATE, so two requests of the same student still run
+ * one at a time: the quota checks below and requestId replays cannot race. Enrollment
+ * changes (B06) lock the Classroom exclusively first, so they never deadlock with this.
+ */
+export async function lockEnrollment(tx: Prisma.TransactionClient, where: { id: string } | { classroomId: string; studentId: string }) {
+  const rows = 'id' in where
+    ? await tx.$queryRaw<{ id: string; revokedAt: Date | null }[]>`
+        SELECT "id", "revokedAt" FROM "Enrollment" WHERE "id" = ${where.id}::uuid FOR NO KEY UPDATE`
+    : await tx.$queryRaw<{ id: string; revokedAt: Date | null }[]>`
+        SELECT "id", "revokedAt" FROM "Enrollment"
+        WHERE "classroomId" = ${where.classroomId}::uuid AND "studentId" = ${where.studentId}::uuid FOR NO KEY UPDATE`;
+  return rows[0] ?? null;
+}
+
+// Callers hold this student's Enrollment lock (lockEnrollment), so two concurrent
+// requests of the same student cannot both pass.
 export async function assertNoRunInFlight(tx: Prisma.TransactionClient, quota: AttemptQuota, scope: Scope): Promise<void> {
   if (quota.inFlightMs <= 0) return;
   const running = await tx.evaluationRunTransport.findFirst({ where: {

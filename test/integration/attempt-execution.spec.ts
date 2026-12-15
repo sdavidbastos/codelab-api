@@ -14,6 +14,7 @@ import { Judge0HttpAdapter } from '../../src/integrations/judge0/judge0-http.ada
 import { Judge0Port } from '../../src/integrations/judge0/judge0.port.js';
 import { AttemptExecutionService } from '../../src/modules/attempts/attempt-execution.service.js';
 import { AttemptExecutionStore } from '../../src/modules/attempts/attempt-execution.store.js';
+import { EvaluationReconciler } from '../../src/modules/attempts/evaluation-reconciler.js';
 import { ATTEMPT_QUOTA, DEFAULT_ATTEMPT_QUOTA, type AttemptQuota } from '../../src/modules/attempts/attempt-quota.js';
 import { validateDatabaseUrl } from '../../src/config/environment.js';
 import { configureHttp } from '../../src/setup-http.js';
@@ -361,6 +362,94 @@ describe('B12 educational dispatch/polling with real sessions, PostgreSQL and ad
         accepted(); await sessionClient(server, student).post(dispatchPath(second.id)).expect(200);
         expect(stub.state.posts).toHaveLength(2);
       });
+    });
+  });
+
+  describe('R2 concurrency and the evaluation reconciler', () => {
+    const polls = (values: string[]) => stub.state.requests.filter(item => item.method === 'GET' && item.url.startsWith('/submissions/batch?') && values.some(token => item.url.includes(token))).length;
+    const waitingOn = async (fragment: string) => {
+      for (let i = 0; i < 100; i++) {
+        const rows = await prisma.$queryRaw<{ count: number }[]>`SELECT count(*)::int AS "count" FROM pg_stat_activity
+          WHERE datname = current_database() AND usename = current_user AND wait_event_type = 'Lock' AND query LIKE ${'%' + fragment + '%'}`;
+        if (rows[0].count > 0) return true;
+        await pause(10);
+      }
+      return false;
+    };
+
+    it('lets a classmate register while another registration holds its locks, and still serializes one student', async () => {
+      const { activity, classroom } = await prepared();
+      await http(teacher).post(`/api/classrooms/${classroom.id}/enrollments`).send({ email: emails.get(peer.userId) }).expect(201);
+      let release!: () => void; let held!: () => void;
+      const gate = new Promise<void>(resolve => { release = resolve; }); const ready = new Promise<void>(resolve => { held = resolve; });
+      // The student's own registration in progress: the same locks, held open.
+      const holder = prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT "id" FROM "Classroom" WHERE "id" = ${classroom.id}::uuid FOR SHARE`;
+        await tx.$queryRaw`SELECT "id" FROM "Enrollment" WHERE "classroomId" = ${classroom.id}::uuid AND "studentId" = ${student.userId}::uuid FOR NO KEY UPDATE`;
+        await tx.$queryRaw`SELECT "id" FROM "Activity" WHERE "id" = ${activity.id}::uuid FOR SHARE`;
+        held(); await gate;
+      }, { timeout: 10000 });
+      await ready;
+      let own: Promise<request.Response>;
+      try {
+        const started = Date.now();
+        await sessionClient(app, peer).post(`/api/activities/${activity.id}/attempts`).send({ requestId: randomUUID(), sourceCode: 'print(2)\n' }).expect(201);
+        expect(Date.now() - started).toBeLessThan(1500); // did not wait for the held locks
+        own = http().post(`/api/activities/${activity.id}/attempts`).send({ requestId: randomUUID(), sourceCode: 'print(3)\n' }).then(response => response);
+        expect(await waitingOn('FOR NO KEY UPDATE')).toBe(true);
+      } finally { release(); }
+      await holder;
+      // After the wait, the quota sees the student's earlier attempt (30 s cooldown).
+      expect((await own!).status).toBe(429);
+      expect(await prisma.attempt.count({ where: { activityId: activity.id } })).toBe(2);
+    });
+
+    it('admits exactly one of two simultaneous new attempts of the same student', async () => {
+      const { activity } = await prepared();
+      await pause(1100);
+      const module = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Judge0Port).useValue(adapter)
+        .overrideProvider(ATTEMPT_QUOTA).useValue({ cooldownMs: 1000, inFlightMs: 0 }).compile();
+      const server = module.createNestApplication({ logger: false }); configureHttp(server); await server.init();
+      try {
+        const register = () => sessionClient(server, student).post(`/api/activities/${activity.id}/attempts`).send({ requestId: randomUUID(), sourceCode: 'print(4)\n' });
+        const statuses = (await Promise.all([register(), register(), register()])).map(response => response.status).sort();
+        expect(statuses).toEqual([201, 429, 429]);
+      } finally { await server.close(); }
+      expect(await prisma.attempt.count({ where: { activityId: activity.id } })).toBe(2);
+    });
+
+    it('finishes a run whose student closed the tab, sharing the polling slot with student reads and never dispatching', async () => {
+      const reconciler = app.get(EvaluationReconciler);
+      const { attempt } = await prepared(); const values = accepted(); await dispatch(attempt.id);
+      stub.state.batchPollBody = { submissions: values.map(token => ({ token, status: { id: 2 } })) };
+      expect(await evaluate(attempt.id)).toMatchObject({ state: 'PROCESSING' }); expect(polls(values)).toBe(1);
+      // The student's read holds the slot for one interval: the reconciler does not ask again.
+      await reconciler.tick(); expect(polls(values)).toBe(1);
+      // The student closes the tab. Once the slot is free, the reconciler alone completes the run.
+      const run = (await records(attempt.id)).runs[0]; await allowPoll(run.id); completed(values);
+      // Runs left by earlier tests may also be due; each pass takes at most 20, oldest slot first.
+      for (let pass = 0; pass < 5 && polls(values) < 2; pass++) await reconciler.tick();
+      expect(polls(values)).toBe(2);
+      expect((await records(attempt.id)).runs[0].cases.map(item => item.state)).toEqual(['COMPLETED', 'COMPLETED']);
+      expect((await http().get(`/api/attempts/${attempt.id}/results`).expect(200)).body.summary).toMatchObject({ state: 'COMPLETE', category: 'ACCEPTED', percentage: 100 });
+      // A finished run is no longer due; the student's next read needs no executor call.
+      await allowPoll(run.id); await reconciler.tick();
+      expect(await evaluate(attempt.id)).toMatchObject({ state: 'FINISHED' }); expect(polls(values)).toBe(2);
+      expect(stub.state.posts).toHaveLength(1);
+    });
+
+    it('leaves a never-dispatched attempt alone and expires a stale dispatch nobody reads', async () => {
+      const reconciler = app.get(EvaluationReconciler);
+      const { attempt } = await prepared();
+      await reconciler.tick();
+      expect((await records(attempt.id)).runs[0].cases.every(item => item.state === 'PREPARED')).toBe(true);
+      expect(stub.state.posts).toHaveLength(0);
+      const other = await prepared();
+      await prisma.caseResult.updateMany({ where: { run: { attemptId: other.attempt.id } }, data: { state: 'DISPATCHING' } });
+      await prisma.$executeRaw`UPDATE "CaseResult" SET "updatedAt" = now() - interval '31 seconds' WHERE "runId" = ${other.attempt.currentRun.id}::uuid`;
+      await reconciler.tick();
+      expect((await records(other.attempt.id)).runs[0].cases.map(item => item.state)).toEqual(['DISPATCH_UNCERTAIN', 'DISPATCH_UNCERTAIN']);
+      expect(stub.state.posts).toHaveLength(0);
     });
   });
 });

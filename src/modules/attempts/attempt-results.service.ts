@@ -123,14 +123,23 @@ export class AttemptResultsService {
       const through = activity.closedAt && activity.closedAt < observedAt ? activity.closedAt : observedAt;
       const eligible: Prisma.AttemptWhereInput = { activityId, ...(activity.openedAt ? { createdAt: { gte: activity.openedAt, lte: through } } : { id: { in: [] } }) };
       const enrollmentWhere = { classroomId: activity.classroomId, revokedAt: null, ...(query.studentId ? { studentId: query.studentId } : {}) };
+      // R2: the latest attempt that reached the executor represents the student. One registered
+      // but never dispatched (tab closed between the two requests) must not hide it; it shows
+      // only when the student has nothing else, as NOT_DISPATCHED.
+      const dispatched: Prisma.AttemptWhereInput = { ...eligible, runs: { some: { cases: { some: { state: { not: 'PREPARED' } } } } } };
       const enrollments = await tx.enrollment.findMany({ where: enrollmentWhere, orderBy: [{ student: { name: 'asc' } }, { studentId: 'asc' }], select: {
-        student: { select: { id: true, name: true } },
+        id: true, student: { select: { id: true, name: true } },
         _count: { select: { attempts: { where: eligible } } },
-        attempts: { where: eligible, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1, select: historySelect },
+        attempts: { where: dispatched, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1, select: historySelect },
       } });
-      const summaries = await this.summaries(tx, enrollments.flatMap(enrollment => enrollment.attempts.flatMap(item => item.runs)), observedAt);
+      const undispatchedOnly = enrollments.filter(enrollment => !enrollment.attempts.length && enrollment._count.attempts > 0).map(enrollment => enrollment.id);
+      const fallback = undispatchedOnly.length ? await tx.attempt.findMany({ where: { ...eligible, enrollmentId: { in: undispatchedOnly } },
+        distinct: ['enrollmentId'], orderBy: [{ enrollmentId: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }], select: { ...historySelect, enrollmentId: true } }) : [];
+      const latestOf = new Map(enrollments.flatMap(enrollment => enrollment.attempts.map(item => [enrollment.id, item] as const)));
+      for (const item of fallback) latestOf.set(item.enrollmentId, item);
+      const summaries = await this.summaries(tx, [...latestOf.values()].flatMap(item => item.runs), observedAt);
       const roster = enrollments.map(enrollment => {
-        const attempt = enrollment.attempts[0];
+        const attempt = latestOf.get(enrollment.id);
         const latest = attempt ? this.historyItem(attempt, summaries) : null;
         return { student: { id: enrollment.student.id, name: enrollment.student.name }, attemptCount: enrollment._count.attempts,
           latestAttempt: latest, category: latest ? latest.summary?.category ?? 'OPERATIONAL' : 'NO_SUBMISSION' as const };
