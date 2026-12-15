@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '../../generated/prisma/client.js';
 import { PrismaService } from '../../database/prisma.service.js';
@@ -6,6 +6,7 @@ import type { BatchPollResult, BatchSubmission, DispatchResult } from '../../int
 import type { SessionUser } from '../auth/auth-http.js';
 import { attemptScope } from './attempt-access.js';
 import { ACTIVE_CASE_STATES, POLL_INTERVAL_MS, POLL_LEASE_MS, STALE_DISPATCH_MS } from './attempt-execution-policy.js';
+import { ATTEMPT_QUOTA, assertNoRunInFlight, type AttemptQuota } from './attempt-quota.js';
 
 const runSelect = {
   id: true, number: true, cases: { select: { state: true } },
@@ -16,7 +17,7 @@ export interface DispatchPlan { runId: string; items: BatchSubmission[] }
 
 @Injectable()
 export class AttemptExecutionStore {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Inject(ATTEMPT_QUOTA) private readonly quota: AttemptQuota) {}
 
   async read(attemptId: string, user: SessionUser) {
     const attempt = await this.prisma.attempt.findFirst({ where: { id: attemptId, ...attemptScope(user) },
@@ -37,7 +38,7 @@ export class AttemptExecutionStore {
           AND e."revokedAt" IS NULL FOR UPDATE OF c`;
       if (!rows.length) throw new NotFoundException('Tentativa não encontrada.');
       const attempt = await tx.attempt.findFirst({ where: { id: attemptId, ...attemptScope(user) },
-        select: { id: true, runs: { take: 1, orderBy: { number: 'desc' }, select: { id: true } } } });
+        select: { id: true, activityId: true, runs: { take: 1, orderBy: { number: 'desc' }, select: { id: true } } } });
       if (!attempt) throw new NotFoundException('Tentativa não encontrada.');
       const runId = attempt.runs[0]?.id;
       if (!runId) throw new ConflictException('Rodada indisponível.');
@@ -52,6 +53,8 @@ export class AttemptExecutionStore {
           testCase: { select: { stdin: true, expectedOutput: true } } } },
       } });
       if (run.transport?.dispatchStartedAt || run.cases.some(item => item.state !== 'PREPARED')) return null;
+      // An older READY attempt may be dispatched later: still one run at a time.
+      await assertNoRunInFlight(tx, this.quota, { studentId: user.id, activityId: attempt.activityId, now: Date.now(), excludeRunId: runId });
       const version = run.attempt.activity.questionVersion;
       if (version.language !== 'python3' || !run.cases.length || run.cases.length > 20 || run.cases.length !== version._count.testCases) {
         throw new ConflictException('Bateria da rodada indisponível.');

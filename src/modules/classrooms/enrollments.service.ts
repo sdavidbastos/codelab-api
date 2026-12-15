@@ -17,7 +17,7 @@ export class EnrollmentsService {
     try { return await work(); }
     catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException('Não foi possível acessar as matrículas.');
+      throw new ServiceUnavailableException('Não foi possível acessar as matrículas.', { cause: error });
     }
   }
 

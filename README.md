@@ -8,7 +8,7 @@ F03–F05 integra esses recursos em `../codelab-web`; a prática livre mantém s
 exemplos independentes.
 
 O MVP usa HTTP direto ao Judge0, sem Redis/BullMQ ou worker próprios.
-B01/B02/B04–B14 e E01 estão prontas; próxima tarefa: **R1 — prontidão para sala** (ajustes da revisão de 15/12), depois **B15 — CI e operação**.
+B01/B02/B04–B14, E01 e R1 estão prontas; próxima tarefa: **R2 — progresso e concorrência** (ajustes da revisão de 15/12), depois R3 e **B15 — CI e operação**.
 B10 completa o transporte em lote, sem acrescentar envio avaliativo público.
 B11 registra tentativas/rodadas, B12 despacha/consulta e B13 consolida resultados, feedback e acompanhamento autorizado.
 
@@ -112,9 +112,13 @@ Compose. O banco educacional tem alias próprio `codelab-db`, evitando confusão
 com o banco do executor. Sem essa rede, a API ainda inicia; para outro executor,
 configure `CODELAB_JUDGE0_URL`. Sem URL configurada, envio retorna 503.
 
+Desde a R1 as duas rotas exigem conta (qualquer papel). Entre como na
+[B05](#login-e-sessões--b05), guardando o cookie em `JAR`, e envie o CSRF do
+login em `X-CSRF-Token`:
+
 ```bash
-curl -sS http://localhost:3001/api/executions \
-  -H 'Content-Type: application/json' \
+curl -sS -b "$JAR" http://localhost:3001/api/executions \
+  -H 'Content-Type: application/json' -H "X-CSRF-Token: $CSRF" \
   --data '{"sourceCode":"print(2 + 3)","expectedOutput":"5\n"}'
 ```
 
@@ -122,7 +126,7 @@ Retorna **202** com `id`, `state`, `language`, `result`, `errorCode` e `createdA
 Copie o `id` e consulte até concluir:
 
 ```bash
-curl -sS http://localhost:3001/api/executions/ID_RETORNADO
+curl -sS -b "$JAR" http://localhost:3001/api/executions/ID_RETORNADO
 ```
 
 Quando `state` for `COMPLETED`, `result.stdout` será `"5\n"` e o status será
@@ -140,14 +144,15 @@ identidade são rejeitados. Python 3 é descoberto pelo nome no executor.
 **não repita POST automaticamente**. Cada novo POST cria nova execução. Tokens
 ficam no servidor, e o resultado final sobrevive ao reinício da API.
 
-Esta rota é para prática local **ainda sem autenticação**, conforme pedido.
-Não representa entrega a professor, avaliação com bateria oculta ou histórico
-por aluno. Limites, rede Docker, configuração privada e evidências estão no
+A prática pertence à conta que a enviou: outra conta recebe 404. Há uma
+execução em andamento por conta e até 120 por 15 minutos; acima disso, 429 com
+`retryAfterSeconds`. Não representa entrega a professor, avaliação com bateria
+oculta ou histórico por aluno. Limites, rede Docker, configuração privada e evidências estão no
 [relatório E01](docs/tcc/E01_EXECUCAO_HTTP.md).
 
 ## Interface React do MVP
 
-A interface está no repositório local independente [codelab-web](../codelab-web/README.md). Com esta API e o Judge0 ativos, execute `./scripts/web up` na raiz do frontend e abra http://localhost:5173. F01 entrega prática sem login/turmas, com 21 testes simulados e duas execuções reais pelo navegador.
+A interface está no repositório local independente [codelab-web](../codelab-web/README.md). Com esta API e o Judge0 ativos, execute `./scripts/web up` na raiz do frontend e abra http://localhost:5173. F01 entregou a prática antes do login; desde a R1 ela exige entrar na conta.
 
 ## Login e sessões — B05
 
@@ -158,8 +163,8 @@ junto de `email`/`password` no JSON. O login renova o cookie e o CSRF.
 Use o novo CSRF nas próximas mutações protegidas. Sessão HttpOnly persistida
 no PostgreSQL, expiração absoluta de oito horas por padrão e logout revogável.
 
-F02 já integra login e sessões no React. A prática anônima E01/F01 continua
-funcionando. Configuração, sequência de chamadas e verificação estão no
+F02 já integra login e sessões no React. Desde a R1, a prática E01/F01 também
+exige login. Configuração, sequência de chamadas e verificação estão no
 [guia B05](docs/tcc/B05_SESSOES_AUTORIZACAO.md).
 
 ## Preencher e cadastrar questões — Q01
@@ -210,7 +215,7 @@ Com sessão docente B05 e `X-CSRF-Token` atual:
 As duas listas são paginadas (`page`, `pageSize`, máximo 50); a de turmas aceita
 `search` por nome. Contagens são restritas ao ator. Alunos não recebem dados dos
 colegas, e as mutações exigem cookie/CSRF. A interface React continua na etapa
-própria; a prática anônima mantém seu contrato.
+própria; a prática mantém seu contrato próprio.
 
 Contrato, campos e exemplos no [guia B06](docs/tcc/B06_TURMAS_MATRICULAS.md).
 
@@ -353,3 +358,21 @@ reais**. Valida as 41 operações contra o contrato, inclusive após reinício d
 API. Não usa o banco ou as credenciais de desenvolvimento; não faz parte dos
 testes normais/CI. O corpo JSON aceita até 1 MB.
 [Contrato e evidências B14](docs/tcc/B14_CONTRATO_INTEGRACAO.md).
+
+## Prontidão para sala — R1
+
+- **Endereço real:** `TRUST_PROXY_HOPS` diz quantos proxies ficam à frente da
+  API (padrão 0; o compose usa 1, o nginx do web). Os limites usam o endereço
+  que o último proxy confiável anexou, nunca um escolhido pelo cliente.
+- **Limites (15 min):** 200 sessões novas, 100 logins e 60 cadastros por
+  endereço; 5 logins por e-mail; 120 execuções de prática por conta.
+- **Cota de tentativas:** por aluno e atividade, uma rodada em andamento (até
+  120 s após o despacho) e 30 s entre envios de código novo. Repetir o mesmo
+  `requestId` continua sendo leitura.
+- **429:** corpo com `retryAfterSeconds` e cabeçalho `Retry-After` (contrato 0.2.0).
+- **Logs:** falhas 5xx e 429 geram uma linha JSON com rota, status, classe e
+  código do erro, sem mensagens, código de aluno, casos ou tokens.
+
+A migração `20261215000100_practice_owner` vincula a prática à conta; execuções
+anônimas antigas ficam preservadas e inacessíveis. Aplique com `./scripts/api up`.
+[Entrega e evidências R1](docs/tcc/R1_PRONTIDAO_SALA.md).

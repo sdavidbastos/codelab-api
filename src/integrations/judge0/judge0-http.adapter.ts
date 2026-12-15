@@ -47,7 +47,7 @@ export class Judge0HttpAdapter extends Judge0Port {
       const response = await this.request('/version', 'GET', undefined, 'text');
       if (response.status !== 200 || typeof response.body !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/.test(response.body.trim())) throw new Error();
       return response.body.trim();
-    } catch { throw new ServiceUnavailableException('Não foi possível consultar a versão do executor.'); }
+    } catch (error: unknown) { throw new ServiceUnavailableException('Não foi possível consultar a versão do executor.', { cause: error }); }
   }
 
   async pythonLanguageId(): Promise<number> {
@@ -59,7 +59,7 @@ export class Judge0HttpAdapter extends Judge0Port {
         typeof item.id === 'number' && Number.isSafeInteger(item.id) && item.id > 0 && item.id <= 2147483647);
       if (!record(language) || typeof language.id !== 'number') throw new Error();
       return language.id;
-    } catch { throw new ServiceUnavailableException('Executor Python 3 indisponível.'); }
+    } catch (error: unknown) { throw new ServiceUnavailableException('Executor Python 3 indisponível.', { cause: error }); }
   }
 
   async submit(input: TrustedSubmission): Promise<DispatchResult> {
@@ -78,7 +78,7 @@ export class Judge0HttpAdapter extends Judge0Port {
       const response = await this.request(`/submissions/${token}?base64_encoded=true&fields=${RESULT_FIELDS}`, 'GET');
       if (response.status !== 200) throw new Error();
       return pollResult(response.body);
-    } catch { throw new ServiceUnavailableException('Não foi possível consultar o executor. Tente consultar novamente.'); }
+    } catch (error: unknown) { throw new ServiceUnavailableException('Não foi possível consultar o executor. Tente consultar novamente.', { cause: error }); }
   }
 
   async submitBatch(items: readonly BatchSubmission[]): Promise<BatchDispatchResult[]> {

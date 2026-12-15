@@ -45,7 +45,7 @@ export class QuestionsService {
     try { return await work(); }
     catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException('Não foi possível acessar o cadastro de questões.');
+      throw new ServiceUnavailableException('Não foi possível acessar o cadastro de questões.', { cause: error });
     }
   }
 

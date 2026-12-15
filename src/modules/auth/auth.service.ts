@@ -3,19 +3,27 @@ import { ConfigService } from '@nestjs/config';
 import { randomBytes } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
 import { PrismaService } from '../../database/prisma.service.js';
+import { RateLimitService, RATE_WINDOW_MS, type RateRule } from '../rate-limit/rate-limit.service.js';
 import { PasswordService } from '../users/password.service.js';
 import { LoginDto } from './login.dto.js';
-import { csrfToken, sessionCookie, tokenHash, type SessionContext } from './auth-http.js';
+import { clientAddress, csrfToken, sessionCookie, tokenHash, type SessionContext } from './auth-http.js';
 
 const userSelect = { id: true, name: true, email: true, role: true } as const;
 // A valid fixed-cost hash ensures unknown accounts still perform scrypt.
 const DUMMY_HASH = `scrypt$131072$8$1$${'0'.repeat(32)}$${'0'.repeat(128)}`;
-export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+export const LOGIN_WINDOW_MS = RATE_WINDOW_MS;
+// Per-address limits are sized for a class of ~40 behind one school NAT; the
+// per-account limit is what stops password guessing.
+export const AUTH_LIMITS = {
+  newSession: { kind: 'bootstrap-ip', maximum: 200, windowMs: RATE_WINDOW_MS },
+  loginAddress: { kind: 'login-ip', maximum: 100, windowMs: RATE_WINDOW_MS },
+  loginAccount: { kind: 'login-email', maximum: 5, windowMs: RATE_WINDOW_MS },
+} satisfies Record<string, RateRule>;
 
 @Injectable()
 export class AuthService {
   constructor(private readonly prisma: PrismaService, private readonly passwords: PasswordService,
-    private readonly config: ConfigService) {}
+    private readonly config: ConfigService, private readonly limits: RateLimitService) {}
 
   get secureCookie(): boolean { return this.config.getOrThrow<boolean>('SESSION_COOKIE_SECURE'); }
 
@@ -23,7 +31,7 @@ export class AuthService {
     try { return await work(); }
     catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException('Não foi possível acessar a autenticação.');
+      throw new ServiceUnavailableException('Não foi possível acessar a autenticação.', { cause: error });
     }
   }
 
@@ -34,19 +42,6 @@ export class AuthService {
       (origin !== undefined && (typeof origin !== 'string' || !allowed.includes(origin)))) {
       throw new ForbiddenException('Origem não permitida.');
     }
-  }
-
-  // PostgreSQL increments atomically, so concurrent requests and API restarts
-  // cannot bypass the limit. Proxy headers are deliberately not trusted.
-  private async limit(kind: string, identity: string, maximum: number, now: Date): Promise<void> {
-    const bucket = Math.floor(now.getTime() / LOGIN_WINDOW_MS);
-    const key = tokenHash(`${kind}:${identity}:${bucket}`);
-    const expiresAt = new Date((bucket + 1) * LOGIN_WINDOW_MS);
-    const row = await this.prisma.authRateLimit.upsert({
-      where: { key }, create: { key, attempts: 1, expiresAt },
-      update: { attempts: { increment: 1 } }, select: { attempts: true },
-    });
-    if (row.attempts > maximum) throw new HttpException('Muitas tentativas. Tente novamente mais tarde.', 429);
   }
 
   async resolve(request: IncomingMessage): Promise<SessionContext | null> {
@@ -65,11 +60,12 @@ export class AuthService {
     this.checkRequestOrigin(request);
     return this.safe(async () => {
       const now = new Date();
-      await this.limit('bootstrap-ip', request.socket.remoteAddress ?? 'unknown', 60, now);
+      // Reusing a valid session is free: only issuing a new row is limited.
       const existing = await this.resolve(request);
       if (existing) return existing;
+      await this.limits.consume(AUTH_LIMITS.newSession, clientAddress(request), now);
       await this.prisma.authSession.deleteMany({ where: { expiresAt: { lte: now } } });
-      await this.prisma.authRateLimit.deleteMany({ where: { expiresAt: { lte: now } } });
+      await this.limits.purgeExpired(now);
       const token = randomBytes(32).toString('hex');
       const row = await this.prisma.authSession.create({
         data: { tokenHash: tokenHash(token), expiresAt: new Date(now.getTime() + LOGIN_WINDOW_MS) },
@@ -82,8 +78,8 @@ export class AuthService {
   login(input: LoginDto, current: SessionContext, request: IncomingMessage): Promise<SessionContext> {
     return this.safe(async () => {
       const now = new Date();
-      await this.limit('login-ip', request.socket.remoteAddress ?? 'unknown', 30, now);
-      await this.limit('login-email', input.email, 5, now);
+      await this.limits.consume(AUTH_LIMITS.loginAddress, clientAddress(request), now);
+      await this.limits.consume(AUTH_LIMITS.loginAccount, input.email, now);
       const user = await this.prisma.user.findUnique({ where: { email: input.email }, select: { ...userSelect, passwordHash: true } });
       const valid = await this.passwords.verify(input.password, user?.passwordHash ?? DUMMY_HASH);
       if (!valid || !user) throw new UnauthorizedException('E-mail ou senha inválidos.');

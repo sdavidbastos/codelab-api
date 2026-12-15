@@ -9,6 +9,7 @@ import { AppModule } from '../../src/app.module.js';
 import { validateDatabaseUrl } from '../../src/config/environment.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { tokenHash } from '../../src/modules/auth/auth-http.js';
+import { AUTH_LIMITS } from '../../src/modules/auth/auth.service.js';
 import { PasswordService } from '../../src/modules/users/password.service.js';
 import { configureHttp } from '../../src/setup-http.js';
 import { responseCookie, sessionClient, testPassword, type TestSession } from '../helpers/auth.js';
@@ -26,12 +27,12 @@ describe('B05 sessions and authorization with disposable PostgreSQL', () => {
   const questions: string[] = [];
   const questionBody = { title: 'Synthetic ownership question', statement: 'Leia um inteiro e imprima o dobro.', testCases: [{ stdin: '2', expectedOutput: '4' }] };
 
-  async function open(database?: PrismaService) {
+  async function open(database?: PrismaService, trustProxyHops = 0) {
     const builder = Test.createTestingModule({ imports: [AppModule] });
     if (database) builder.overrideProvider(PrismaService).useValue(database);
     const module = await builder.compile();
     const result = module.createNestApplication({ logger: false });
-    configureHttp(result);
+    configureHttp(result, { trustProxyHops });
     await result.init();
     return result;
   }
@@ -223,20 +224,39 @@ describe('B05 sessions and authorization with disposable PostgreSQL', () => {
     const fresh = await bootstrap();
     await attempt(responseCookie(fresh), fresh.body.csrfToken).expect(429);
   });
-  it('limits the source IP even when emails and spoofed forwarding addresses change', async () => {
-    const session = await bootstrap();
-    // Seed only the disposable counter to exercise its boundary without 30 costly password derivations.
+  // Seeds only the disposable counter, to reach a boundary without dozens of costly password derivations.
+  async function exhaust(rule: { kind: string; maximum: number }, addresses: string[]) {
     const bucket = Math.floor(Date.now() / (15 * 60 * 1000));
     const expiresAt = new Date((bucket + 1) * 15 * 60 * 1000);
-    // Supertest may use IPv4 or IPv4-mapped IPv6 depending on the host.
-    for (const ip of ['127.0.0.1', '::ffff:127.0.0.1']) {
-      const ipKey = tokenHash(`login-ip:${ip}:${bucket}`);
-      await prisma.authRateLimit.upsert({ where: { key: ipKey }, create: { key: ipKey, attempts: 30, expiresAt }, update: { attempts: 30 } });
+    for (const ip of addresses) {
+      const key = tokenHash(`${rule.kind}:${ip}:${bucket}`);
+      await prisma.authRateLimit.upsert({ where: { key }, create: { key, attempts: rule.maximum, expiresAt }, update: { attempts: rule.maximum } });
     }
+  }
+  // Supertest may use IPv4 or IPv4-mapped IPv6 depending on the host.
+  const loopback = ['127.0.0.1', '::ffff:127.0.0.1'];
+  it('limits the source IP even when emails and spoofed forwarding addresses change', async () => {
+    const session = await bootstrap();
+    await exhaust(AUTH_LIMITS.loginAddress, loopback);
     const result = await request(app.getHttpServer()).post('/api/auth/login').set('Cookie', responseCookie(session))
       .set('X-CSRF-Token', session.body.csrfToken).set('X-Forwarded-For', '203.0.113.90')
       .send({ email: `${randomUUID()}@b05.example`, password: 'wrong' }).expect(429);
     expect(JSON.stringify(result.body)).not.toContain(student.email);
+    expect(result.body.retryAfterSeconds).toBeGreaterThan(0);
+    expect(result.headers['retry-after']).toBe(String(result.body.retryAfterSeconds));
+  });
+  it('behind the configured proxy hops, limits the address the proxy appended, not one the client chose', async () => {
+    const proxied = await open(undefined, 1);
+    try {
+      const session = await request(proxied.getHttpServer()).get('/api/auth/csrf').set('X-Forwarded-For', '198.51.100.20').expect(200);
+      await exhaust(AUTH_LIMITS.loginAddress, ['203.0.113.7']);
+      const attempt = (forwarded: string) => request(proxied.getHttpServer()).post('/api/auth/login')
+        .set('Cookie', responseCookie(session)).set('X-CSRF-Token', session.body.csrfToken).set('X-Forwarded-For', forwarded)
+        .send({ email: `${randomUUID()}@b05.example`, password: 'wrong' });
+      // nginx appends the real peer last; anything to its left is client-supplied.
+      await attempt('198.51.100.1, 203.0.113.7').expect(429);
+      await attempt('203.0.113.7, 198.51.100.2').expect(401);
+    } finally { await proxied.close(); }
   });
   it('atomically bounds concurrent account attempts', async () => {
     const csrf = await bootstrap();
@@ -277,14 +297,16 @@ describe('B05 sessions and authorization with disposable PostgreSQL', () => {
     expect(await prisma.authRateLimit.findUnique({ where: { key: staleKey } })).toBeNull();
     expect(await prisma.authSession.findUnique({ where: { tokenHash: staleSession } })).toBeNull();
   });
-  it('bounds anonymous session issuance and ignores spoofed source headers', async () => {
+  it('bounds new anonymous sessions per address, never the reuse of a valid one, and ignores spoofed source headers', async () => {
     const initial = await bootstrap();
     const cookie = responseCookie(initial);
+    await exhaust(AUTH_LIMITS.newSession, loopback);
     const before = await prisma.authSession.count();
-    for (let index = 1; index < 60; index++) {
+    for (let index = 0; index < 3; index++) {
       await request(app.getHttpServer()).get('/api/auth/csrf').set('Cookie', cookie).expect(200);
     }
-    await request(app.getHttpServer()).get('/api/auth/csrf').set('X-Forwarded-For', '203.0.113.30').expect(429);
+    const limited = await request(app.getHttpServer()).get('/api/auth/csrf').set('X-Forwarded-For', '203.0.113.30').expect(429);
+    expect(limited.headers['set-cookie']).toBeUndefined();
     expect(await prisma.authSession.count()).toBe(before);
   });
   it('rolls back session rotation if storing the authenticated session fails', async () => {

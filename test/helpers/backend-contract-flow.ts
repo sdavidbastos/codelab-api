@@ -79,6 +79,11 @@ export async function backendContractFlow(options:{baseUrl:()=>string;teacher:Fl
   let firstAttempt='',lastAttempt='';let expectedPublicCases=0;
   for(const [index,specification]of specifications.entries()){
     const requestId=randomUUID();const input={requestId,sourceCode:specification.sourceCode};
+    if(index>0){
+      // R1 quota: new code within 30 s of the previous attempt is refused with a retry hint, then accepted.
+      const limited=await send('registerAttempt',429,student,{params:{activityId},body:input});const wait=limited.retryAfterSeconds;
+      check(typeof wait==='number'&&wait>=1&&wait<=30,'attempt cooldown hint');await pause(Number(wait)*1000);
+    }
     const attempt=await send('registerAttempt',201,student,{params:{activityId},body:input});const attemptId=text(attempt.id);lastAttempt=attemptId;if(index===0)firstAttempt=attemptId;
     check((await send('registerAttempt',201,student,{params:{activityId},body:input})).id===attemptId,'idempotent registration');
     await send('registerAttempt',409,student,{params:{activityId},body:{...input,sourceCode:'print(99)'}});
@@ -115,10 +120,15 @@ export async function backendContractFlow(options:{baseUrl:()=>string;teacher:Fl
   await send('closeActivity',200,teacher,{params:{id:activityId},body:{}});
   await send('registerAttempt',409,student,{params:{activityId},body:{requestId:randomUUID(),sourceCode:'print(1)'}});
   await send('getAttemptResults',200,student,{params:{id:firstAttempt}});
-  const practice=await send('createPracticeExecution',202,{}, {body:{sourceCode:'print(2 + 3)',expectedOutput:'5\n'}});
+  const practiceInput={sourceCode:'print(2 + 3)',expectedOutput:'5\n'};
+  await send('createPracticeExecution',401,{},{body:practiceInput});
+  const practice=await send('createPracticeExecution',202,student,{body:practiceInput});
+  // Still QUEUED until someone reads it: the second request meets the one-in-flight quota.
+  const practiceBusy=await send('createPracticeExecution',429,student,{body:practiceInput});check(typeof practiceBusy.retryAfterSeconds==='number','practice retry hint');
+  await send('getPracticeExecution',404,peer,{params:{id:text(practice.id)}});
   let practiceResult:Record<string,unknown>=practice;const practiceDeadline=Date.now()+30000;
-  while(practiceResult.state!=='COMPLETED'&&Date.now()<practiceDeadline){practiceResult=await send('getPracticeExecution',200,{}, {params:{id:text(practice.id)}});if(practiceResult.state!=='COMPLETED')await pause(500);}
-  check(practiceResult.state==='COMPLETED'&&body(body(practiceResult.result).status).id===3,'independent anonymous practice');
+  while(practiceResult.state!=='COMPLETED'&&Date.now()<practiceDeadline){practiceResult=await send('getPracticeExecution',200,student,{params:{id:text(practice.id)}});if(practiceResult.state!=='COMPLETED')await pause(600);}
+  check(practiceResult.state==='COMPLETED'&&body(body(practiceResult.result).status).id===3,'owned practice independent from attempts');
   await send('logout',204,student);await send('getSession',401,student);
   return {passed:true,operationsCovered:covered.size,httpRequests:requests,educationalAttempts:specifications.length,expectedEngineExecutions:9,expectedPublicCases,retainedAfterRestart:true,privateFeedbackProtected:true,writesRetried:false};
 }

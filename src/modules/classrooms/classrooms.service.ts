@@ -18,7 +18,7 @@ export class ClassroomsService {
     try { return await work(); }
     catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException('Não foi possível acessar as turmas.');
+      throw new ServiceUnavailableException('Não foi possível acessar as turmas.', { cause: error });
     }
   }
 

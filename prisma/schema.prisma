@@ -27,6 +27,7 @@ model User {
   classrooms   Classroom[]
   enrollments  Enrollment[]
   attempts     Attempt[]
+  executions   CodeExecution[]
 }
 
 enum ExecutionState {
@@ -52,6 +53,13 @@ model CodeExecution {
   errorCode      String?        @db.VarChar(40)
   createdAt      DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+  // R1: practice belongs to an account. Earlier anonymous rows keep NULL and
+  // are unreachable through the API, which reads only the owner's executions.
+  userId         String?        @db.Uuid
+  nextPollAt     DateTime       @default(now()) @db.Timestamptz(3)
+  user           User?          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([userId, createdAt])
 }
 
 enum QuestionStatus {

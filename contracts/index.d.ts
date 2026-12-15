@@ -1,4 +1,4 @@
-/** Generated from CodeLab OpenAPI 0.1.0. Do not edit. */
+/** Generated from CodeLab OpenAPI 0.2.0. Do not edit. */
 export interface paths {
     "/openapi.json": {
         parameters: {
@@ -71,7 +71,7 @@ export interface paths {
         put?: never;
         /**
          * registerStudent
-         * @description The server derives identity and checks resource access. Extra body/query fields are rejected where DTO validation applies.
+         * @description Student self-registration. Limited per client address (behind TRUST_PROXY_HOPS proxies).
          */
         post: operations["registerStudent"];
         delete?: never;
@@ -89,7 +89,7 @@ export interface paths {
         };
         /**
          * bootstrapSession
-         * @description Bootstrap or reuse session; sets HttpOnly SameSite=Lax cookie (Secure configurable), Path=/api. user may be null; use csrfToken for login.
+         * @description Bootstrap or reuse session; sets HttpOnly SameSite=Lax cookie (Secure configurable), Path=/api. user may be null; use csrfToken for login. Only issuing a new session counts toward the per-address limit.
          */
         get: operations["bootstrapSession"];
         put?: never;
@@ -503,7 +503,7 @@ export interface paths {
         put?: never;
         /**
          * registerAttempt
-         * @description Requires OPEN and active enrollment for new code. UUID requestId deduplicates identical code per student/activity, including after CLOSED; conflicting code gives 409. Does not dispatch.
+         * @description Requires OPEN and active enrollment for new code. UUID requestId deduplicates identical code per student/activity, including after CLOSED; conflicting code gives 409. Does not dispatch. A new attempt gets 429 while another run of this student in the activity is in progress (up to 120 s after its dispatch) or within 30 s of the previous attempt; replays are exempt.
          */
         post: operations["registerAttempt"];
         delete?: never;
@@ -523,7 +523,7 @@ export interface paths {
         put?: never;
         /**
          * dispatchAttempt
-         * @description A single durable POST claim per current run; no automatic retry/fallback. Previously accepted code may dispatch after closing. Response FINISHED is technical completion, not scoring.
+         * @description A single durable POST claim per current run; no automatic retry/fallback. Previously accepted code may dispatch after closing. Response FINISHED is technical completion, not scoring. 429 while another run of this student in the same activity is in progress.
          */
         post: operations["dispatchAttempt"];
         delete?: never;
@@ -663,7 +663,7 @@ export interface paths {
         put?: never;
         /**
          * createPracticeExecution
-         * @description Anonymous local practice, independent from educational attempts and hidden cases. Each POST is new; no retry on uncertain acceptance.
+         * @description Practice for any signed-in account, independent from educational attempts and hidden cases. Each POST is new; no retry on uncertain acceptance. 429 while another practice execution of the account is in progress (up to 60 s) or after 120 executions in 15 minutes.
          */
         post: operations["createPracticeExecution"];
         delete?: never;
@@ -681,7 +681,7 @@ export interface paths {
         };
         /**
          * getPracticeExecution
-         * @description The server derives identity and checks resource access. Extra body/query fields are rejected where DTO validation applies.
+         * @description Owner only; other identifiers are 404. The executor is consulted at most once per 500 ms per execution.
          */
         get: operations["getPracticeExecution"];
         put?: never;
@@ -704,6 +704,8 @@ export interface components {
             attemptId?: string;
             /** Format: uuid */
             executionId?: string;
+            /** @description Present on 429: seconds until a retry can succeed (an upper bound for in-progress quotas). Mirrors the Retry-After header. */
+            retryAfterSeconds?: number;
         };
         Liveness: {
             /** @enum {string} */
@@ -1391,9 +1393,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1483,9 +1487,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1575,9 +1581,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1671,9 +1679,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1763,9 +1773,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1859,9 +1871,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1951,9 +1965,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2041,9 +2057,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2137,9 +2155,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2233,9 +2253,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2327,9 +2349,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2425,9 +2449,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2522,9 +2548,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2620,9 +2648,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2713,9 +2743,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2810,9 +2842,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -2906,9 +2940,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3000,9 +3036,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3092,9 +3130,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3190,9 +3230,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3288,9 +3330,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3386,9 +3430,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3483,9 +3529,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3578,9 +3626,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3673,9 +3723,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3772,9 +3824,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3870,9 +3924,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -3964,9 +4020,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4062,9 +4120,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4160,9 +4220,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4257,9 +4319,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4355,9 +4419,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4453,9 +4519,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4547,9 +4615,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4641,9 +4711,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4735,9 +4807,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4830,9 +4904,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -4930,9 +5006,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5029,9 +5107,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5125,9 +5205,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -5219,9 +5301,11 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Sanitized error; ownership/membership and lifecycle checks apply. */
+            /** @description Rate limit or quota reached; do not retry before retryAfterSeconds. */
             429: {
                 headers: {
+                    /** @description Seconds; same value as retryAfterSeconds. */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

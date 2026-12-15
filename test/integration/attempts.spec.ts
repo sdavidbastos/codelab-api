@@ -8,6 +8,7 @@ import { Pool } from 'pg';
 import request from 'supertest';
 import type { CreateAttemptDto } from '../../src/modules/attempts/attempt.dto.js';
 import { AppModule } from '../../src/app.module.js';
+import { ATTEMPT_QUOTA } from '../../src/modules/attempts/attempt-quota.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { AuthService } from '../../src/modules/auth/auth.service.js';
 import { PasswordService } from '../../src/modules/users/password.service.js';
@@ -39,6 +40,8 @@ describe('B11 attempts/runs on disposable PostgreSQL with real sessions', () => 
       poll: async () => { engineCalls++; throw new Error('Unexpected executor call'); },
       pollBatch: async () => { engineCalls++; throw new Error('Unexpected executor call'); },
     });
+    // Registration rules only: the R1 quota itself is verified in the B12 suite.
+    builder.overrideProvider(ATTEMPT_QUOTA).useValue({ cooldownMs: 0, inFlightMs: 0 });
     if (database) builder.overrideProvider(PrismaService).useValue(database).overrideProvider(AuthService).useValue({
       resolve: async () => ({ token: student.cookie.split('=')[1], tokenHash: 'f'.repeat(64), expiresAt: new Date(Date.now() + 60000),
         user: { id: student.userId, name: 'Synthetic student', email: emails.get(student.userId), role: 'STUDENT' } }), checkRequestOrigin: () => {},

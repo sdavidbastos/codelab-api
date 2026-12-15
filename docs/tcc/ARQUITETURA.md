@@ -58,7 +58,8 @@ consulta e persiste o resultado. `CodeExecution` guarda código/entrada, linguag
 descoberta, token privado, estado e resultado selecionado. Nenhuma rota retorna
 token ou código armazenado. É prática local sem aluno/atividade, sem bateria
 oculta e sem percentual/nota. O cadastro e as novas rotas seguem publicados
-somente em localhost; B05 já oferece sessões/autorização; a prática E01 continua anônima.
+somente em localhost; B05 já oferece sessões/autorização. Desde a R1, por decisão
+do usuário, a prática exige conta e cada execução pertence a ela (ver R1).
 
 O adapter implementa `Judge0Port` e controla URL, autenticação do executor,
 linguagem, Base64/UTF-8, campos consultados e limites. O serviço persiste antes
@@ -78,7 +79,7 @@ Público confirmado: LP1 no ensino superior, soluções Python 3 por stdin/stdou
 
 A API foi extraída do fork preservando os fontes e um snapshot privado da estrutura anterior. Git/histórico/remotos e os volumes anteriores do executor/Rails permanecem preservados. O novo repositório tem seu lockfile, Dockerfile, CI e skills próprios. O projeto Compose da API mantém seu nome para substituir o container B01 sem criar duas APIs concorrentes.
 
-Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04–B14 concluídas, B03 adiada; seguem os ajustes R1–R3 da revisão de 15/12 e a B15. A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
+Seguir a [lista ativa](BACKEND_NESTJS_TAREFAS.md), uma tarefa por vez: B01/B02/B04–B14 e R1 concluídas, B03 adiada; seguem os ajustes R2–R3 da revisão de 15/12 e a B15. A preparação do backend precede React; testes antigos Rails e mocks do protótipo não comprovam a implementação NestJS. Testes rápidos não usam bancos e a integração usa apenas `TEST_DATABASE_URL` no PostgreSQL descartável. A CI localmente configurada não representa execução remota.
 
 Fontes de implementação: [Prisma Client 7](https://www.prisma.io/docs/orm/v7/prisma-client/setup-and-configuration/generating-prisma-client), [PostgreSQL/adapter-pg](https://www.prisma.io/docs/orm/v7/core-concepts/supported-databases/postgresql), [migrations](https://www.prisma.io/docs/orm/v7/prisma-migrate/workflows/development-and-production) e [módulos Nest](https://docs.nestjs.com/modules).
 
@@ -94,7 +95,7 @@ incrementos atômicos e janelas fixas em PostgreSQL, sem Redis/worker.
 `SessionGuard` consulta identidade/papel no servidor. `Questions` exige TEACHER
 e filtra cada operação/lista por `authorId` da sessão. Questões antigas foram
 preservadas com autor nulo, sem atribuição implícita a qualquer conta. E01/F01
-mantêm prática anônima. Login visual e autorização por matrícula/atividade são
+mantinham prática anônima até a R1. Login visual e autorização por matrícula/atividade são
 etapas posteriores. [Contrato, configuração e testes B05](B05_SESSOES_AUTORIZACAO.md).
 
 ## Turmas e vínculos — B06
@@ -111,7 +112,7 @@ Matrícula/revogação bloqueiam a turma em transação com filtro de responsabi
 serializando concorrência e sem criar filas/worker.
 
 A matrícula é manual, pelo e-mail de conta STUDENT existente. Não há autoinscrição,
-transferência ou exclusão de turma nesta fatia. E01/F01 permanecem prática anônima.
+transferência ou exclusão de turma nesta fatia. E01/F01 não dependem de turma.
 B06 conclui a API, não as telas React da T08. [Contrato e verificação](B06_TURMAS_MATRICULAS.md).
 
 ## Exercícios e publicação — B07
@@ -247,3 +248,25 @@ descartável e o Judge0 real atrás de um proxy HTTP descartável, validando cad
 resposta contra o schema estrito, inclusive após reinício da API. A revisão de
 15/12 deixou ajustes de limites, cotas, logs e concorrência antes da B15.
 [Contrato e evidências B14](B14_CONTRATO_INTEGRACAO.md).
+
+## Prontidão para sala — R1
+
+`RateLimitService` (janelas fixas no PostgreSQL) é compartilhado por sessão,
+login, cadastro e prática, identificando o cliente pelo endereço que o último
+proxy confiável anexou (`TRUST_PROXY_HOPS`; 1 no compose, por causa do nginx do
+web). Bootstrap conta só sessões novas.
+
+A cota de tentativas, decidida pelo usuário, é uma rodada em andamento e 30 s
+entre envios, por aluno e atividade. Ela roda dentro das transações de registro
+(B11) e despacho (B12), sob o mesmo bloqueio de `Classroom`, e vem injetada por
+`ATTEMPT_QUOTA`. Uma rodada abandonada deixa de bloquear após 120 s.
+
+A prática E01 passou a exigir conta: `CodeExecution.userId` (execuções anônimas
+antigas ficam inacessíveis), uma execução em andamento por conta, serializada
+pela linha do usuário (`FOR NO KEY UPDATE`), janela por conta e consulta ao
+executor no máximo a cada 500 ms.
+
+Toda 429 traz `retryAfterSeconds` e `Retry-After` (contrato 0.2.0).
+`ApiExceptionFilter` registra 5xx/429 como JSON com rota, status, classe e
+código do erro, sem mensagens, e devolve 500 opaco para erros inesperados.
+[Entrega e evidências R1](R1_PRONTIDAO_SALA.md).

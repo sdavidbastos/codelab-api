@@ -1,0 +1,84 @@
+{
+  "task": "R1 — prontidão para sala (revisão de 15/12)",
+  "date": "2026-12-15",
+  "repository": "codelab-api",
+  "baseCommits": {
+    "api": "3bfc78b",
+    "web": "610641b"
+  },
+  "userDecisions": {
+    "attemptQuota": "per student and activity: one evaluation run in progress (bounded by 120 s) and 30 s between new attempts",
+    "practice": "requires a signed-in account, always; previous anonymous practice decision reversed"
+  },
+  "checks": {
+    "prismaGenerateTypecheckBuildDocker": "passed",
+    "fastTests": {
+      "command": "./scripts/api test",
+      "passed": 535,
+      "suites": 22,
+      "network": "none during Jest"
+    },
+    "databaseIntegration": {
+      "command": "./scripts/api test-db",
+      "passed": 224,
+      "suites": 12,
+      "database": "disposable PostgreSQL tmpfs; TEST_DATABASE_URL only",
+      "cleanup": "temporary stack removed"
+    },
+    "migrationDrift": {
+      "command": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
+      "database": "disposable PostgreSQL tmpfs after prisma migrate deploy",
+      "result": "No difference detected"
+    },
+    "backendRealFlow": {
+      "command": "./scripts/test-backend-real",
+      "passed": true,
+      "operationsCovered": 41,
+      "httpRequests": 137,
+      "educationalAttempts": 4,
+      "engineExecutions": 9,
+      "quotaAssertions": "429 with retryAfterSeconds before attempts 2-4, waited, then accepted; practice 401 anonymous, 429 while in flight, 404 for another account",
+      "durationSeconds": 97,
+      "executor": "existing Judge0 through disposable judge0-test HTTP proxy",
+      "cleanup": "temporary stack and credentials removed; Judge0 containers stopped again"
+    },
+    "contractArtifacts": {
+      "contractsCheck": "passed",
+      "isolatedConsumerPackage": "passed",
+      "version": "0.2.0"
+    },
+    "web": {
+      "typecheck": "passed",
+      "prettierCheck": "passed",
+      "viteBuild": "passed",
+      "playwrightMocked": {
+        "passed": 89,
+        "browser": "host Google Chrome via PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH; Node copied from the local node:24 image into a temporary folder"
+      },
+      "playwrightReal": "not executed; requires an existing account of the development stack"
+    },
+    "remoteCI": "not executed"
+  },
+  "covered": [
+    "TRUST_PROXY_HOPS validated (0-3, default 0); with one hop only the address appended by the proxy is limited, client-chosen entries ignored",
+    "bootstrap limit counts only new anonymous sessions; reusing a valid session is never limited",
+    "per-address registration limit applied before any password derivation",
+    "attempt quota on registration and dispatch under the existing Classroom lock; replays exempt; bound releases abandoned runs",
+    "practice requires session and CSRF; owner-only reads; legacy anonymous rows unreachable",
+    "one practice execution in flight per account, concurrent submissions serialized into one executor POST, per-account window",
+    "executor reads throttled to once per 500 ms per practice execution",
+    "429 body retryAfterSeconds mirrored in Retry-After; documented in contract 0.2.0",
+    "global filter logs class/code/route only, opaque 500 without stack, parser errors unchanged",
+    "web practice behind login, CSRF on POST, 401 back to login with draft kept, 429 shown as not started, per-account drafts"
+  ],
+  "dataAndOperations": {
+    "newDatabaseMigrations": 1,
+    "migration": "20261215000100_practice_owner (CodeExecution.userId nullable FK, nextPollAt, index)",
+    "dependencyChanges": "none",
+    "developmentDatabaseUsedForTests": false,
+    "developmentDatabaseMigrated": false,
+    "developmentServicesStartedOrUpdated": "existing Judge0 containers started for the real flow and stopped afterwards; no rebuild",
+    "existingVolumesPreserved": true,
+    "judge0SourceChanged": false
+  }
+}

@@ -9,6 +9,8 @@ import { AppModule } from '../../src/app.module.js';
 import { validateDatabaseUrl } from '../../src/config/environment.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { PasswordService } from '../../src/modules/users/password.service.js';
+import { REGISTRATION_LIMIT } from '../../src/modules/users/users.service.js';
+import { tokenHash } from '../../src/modules/auth/auth-http.js';
 import { configureHttp } from '../../src/setup-http.js';
 
 if (process.env.NODE_ENV !== 'test') throw new Error('Integration tests require NODE_ENV=test');
@@ -124,5 +126,21 @@ describe('Users with disposable PostgreSQL (real HTTP/Prisma/CLI)', () => {
       expect(JSON.stringify(response.body)).not.toContain(password);
       expect(JSON.stringify(response.body)).not.toContain('postgresql:');
     } finally { await failedApp.close(); }
+  });
+  it('limits registrations per client address before deriving any password, ignoring spoofed forwarding headers', async () => {
+    const bucket = Math.floor(Date.now() / REGISTRATION_LIMIT.windowMs);
+    const expiresAt = new Date((bucket + 1) * REGISTRATION_LIMIT.windowMs);
+    // Supertest may use IPv4 or IPv4-mapped IPv6 depending on the host.
+    for (const ip of ['127.0.0.1', '::ffff:127.0.0.1']) {
+      const key = tokenHash(`${REGISTRATION_LIMIT.kind}:${ip}:${bucket}`);
+      await prisma.authRateLimit.upsert({ where: { key }, create: { key, attempts: REGISTRATION_LIMIT.maximum, expiresAt }, update: { attempts: REGISTRATION_LIMIT.maximum } });
+    }
+    try {
+      const email = uniqueEmail();
+      const response = await request(app.getHttpServer()).post('/api/users').set('X-Forwarded-For', '203.0.113.44')
+        .send({ name: 'Aluno', email, password }).expect(429);
+      expect(response.body.retryAfterSeconds).toBeGreaterThan(0);
+      expect(await prisma.user.findUnique({ where: { email } })).toBeNull();
+    } finally { await prisma.authRateLimit.deleteMany(); }
   });
 });

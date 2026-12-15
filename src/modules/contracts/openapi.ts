@@ -1,6 +1,6 @@
 // Public wire contracts, deliberately independent from Prisma/internal models.
 // Generated JSON/types are checked against this source and real HTTP responses.
-export const CONTRACT_VERSION = '0.1.0';
+export const CONTRACT_VERSION = '0.2.0';
 type Schema = Record<string, unknown>;
 const ref = (name: string): Schema => ({ $ref: `#/components/schemas/${name}` });
 const str = (maxLength?: number): Schema => ({ type: 'string', ...(maxLength === undefined ? {} : { maxLength }) });
@@ -34,7 +34,8 @@ const authoringInput = { comparisonPolicy: policy, cpuTimeLimitSeconds: int(1,2)
   title: { type: 'string', minLength: 3, maxLength: 160, description: 'Trimmed; control characters forbidden.' },
   statement: { type: 'string', minLength: 10, maxLength: 20000, pattern: '\\S' } };
 const schemas: Record<string, Schema> = {
-  Error: object({ statusCode: int(400,599), message: { anyOf: [str(),array(str())] }, error: str(), attemptId: uuid, executionId: uuid }, ['message']),
+  Error: object({ statusCode: int(400,599), message: { anyOf: [str(),array(str())] }, error: str(), attemptId: uuid, executionId: uuid,
+    retryAfterSeconds: { ...int(1,86400), description: 'Present on 429: seconds until a retry can succeed (an upper bound for in-progress quotas). Mirrors the Retry-After header.' } }, ['message']),
   Liveness: object({ status: enumeration('ok'), service: enumeration('codelab-api') }),
   Readiness: object({ status: enumeration('ok'), database: enumeration('up') }),
   Unavailable: object({ status: enumeration('unavailable'), database: enumeration('down') }),
@@ -106,6 +107,7 @@ function route(method: string, path: string, operationId: string, response: stri
   const responses: Record<string, unknown> = { [status]: { description: status === 204 ? 'No content' : 'Success',
     ...(response ? { content: { 'application/json': { schema: ref(response) } } } : {}) } };
   for (const code of [400,401,403,404,409,413,429,503]) responses[code] = { description: 'Sanitized error; ownership/membership and lifecycle checks apply.', content: { 'application/json': { schema: ref('Error') } } };
+  responses[429] = { description: 'Rate limit or quota reached; do not retry before retryAfterSeconds.', headers: { 'Retry-After': { description: 'Seconds; same value as retryAfterSeconds.', schema: int(1,86400) } }, content: { 'application/json': { schema: ref('Error') } } };
   if(path==='/health/ready')responses[503]={description:'Database unavailable',content:{'application/json':{schema:ref('Unavailable')}}};
   const pathParameters = [...path.matchAll(/\{([^}]+)\}/g)].map(match => parameter(match[1], /Number$/.test(match[1]) ? int(1) : uuid, 'path', true));
   paths[path] ??= {};
@@ -117,8 +119,8 @@ function route(method: string, path: string, operationId: string, response: stri
 route('get','/openapi.json','getOpenApi','OpenApiDocument',200,{public:true});
 route('get','/health','getHealth','Liveness',200,{public:true});
 route('get','/health/ready','getReadiness','Readiness',200,{public:true});
-route('post','/users','registerStudent','User',201,{public:true,input:'RegisterStudent'});
-route('get','/auth/csrf','bootstrapSession','Session',200,{public:true,description:'Bootstrap or reuse session; sets HttpOnly SameSite=Lax cookie (Secure configurable), Path=/api. user may be null; use csrfToken for login.'});
+route('post','/users','registerStudent','User',201,{public:true,input:'RegisterStudent',description:'Student self-registration. Limited per client address (behind TRUST_PROXY_HOPS proxies).'});
+route('get','/auth/csrf','bootstrapSession','Session',200,{public:true,description:'Bootstrap or reuse session; sets HttpOnly SameSite=Lax cookie (Secure configurable), Path=/api. user may be null; use csrfToken for login. Only issuing a new session counts toward the per-address limit.'});
 route('post','/auth/login','login','Session',200,{input:'Login',description:'Requires bootstrapped cookie and CSRF. Successful login rotates cookie and CSRF; use new values for subsequent requests.'});
 route('get','/auth/me','getSession','Session');
 route('post','/auth/logout','logout',null,204,{description:'Revokes the session and clears its cookie.'});
@@ -144,17 +146,17 @@ route('get','/classrooms/{classroomId}/activities','listActivities','Activities'
 route('get','/activities/{id}','getActivity','ActivityDetail',200,{roles:['TEACHER','STUDENT']});
 route('post','/activities/{id}/open','openActivity','Activity',200,{roles:['TEACHER'],action:true});
 route('post','/activities/{id}/close','closeActivity','Activity',200,{roles:['TEACHER'],action:true});
-route('post','/activities/{activityId}/attempts','registerAttempt','Attempt',201,{roles:['STUDENT'],input:'AttemptInput',description:'Requires OPEN and active enrollment for new code. UUID requestId deduplicates identical code per student/activity, including after CLOSED; conflicting code gives 409. Does not dispatch.'});
+route('post','/activities/{activityId}/attempts','registerAttempt','Attempt',201,{roles:['STUDENT'],input:'AttemptInput',description:'Requires OPEN and active enrollment for new code. UUID requestId deduplicates identical code per student/activity, including after CLOSED; conflicting code gives 409. Does not dispatch. A new attempt gets 429 while another run of this student in the activity is in progress (up to 120 s after its dispatch) or within 30 s of the previous attempt; replays are exempt.'});
 route('get','/activities/{activityId}/attempts','listOwnAttempts','OwnHistory',200,{roles:['STUDENT'],parameters:pagination});
-route('post','/attempts/{id}/dispatch','dispatchAttempt','ExecutionStatus',200,{roles:['STUDENT'],action:true,description:'A single durable POST claim per current run; no automatic retry/fallback. Previously accepted code may dispatch after closing. Response FINISHED is technical completion, not scoring.'});
+route('post','/attempts/{id}/dispatch','dispatchAttempt','ExecutionStatus',200,{roles:['STUDENT'],action:true,description:'A single durable POST claim per current run; no automatic retry/fallback. Previously accepted code may dispatch after closing. Response FINISHED is technical completion, not scoring. 429 while another run of this student in the same activity is in progress.'});
 route('get','/attempts/{id}','getAttempt','Attempt',200,{roles:['STUDENT','TEACHER']});
 route('get','/attempts/{id}/evaluation','pollEvaluation','ExecutionStatus',200,{roles:['STUDENT','TEACHER'],description:'May consult known tokens once, under persistent 1-second interval/15-second lease. Uncertain dispatch never authorizes a new POST. Closing the browser pauses educational updates.'});
 route('get','/attempts/{id}/results','getAttemptResults','AttemptResults',200,{roles:['STUDENT','TEACHER'],description:'Latest run by default. Student sees only PUBLIC feedback; hidden values require classroom teacher AND question authorship. Tokens are never exposed. COMPLETE is required for a final percentage; otherwise null. No engine HTTP.'});
 route('get','/attempts/{id}/runs/{runNumber}/results','getRunResults','AttemptResults',200,{roles:['STUDENT','TEACHER'],description:'Authorized historical run, preserved independently from the current run. Does not create a re-evaluation or call the engine.'});
 route('get','/classrooms/{classroomId}/attempts','listTeacherAttempts','TeacherHistory',200,{roles:['TEACHER'],parameters:[...pagination,...['activityId','studentId','attemptId'].map(name=>parameter(name,uuid))]});
 route('get','/activities/{activityId}/progress','getActivityProgress','Progress',200,{roles:['TEACHER'],parameters:[...pagination,parameter('studentId',uuid),parameter('category',progressCategory)],description:'Current active enrollment universe, latest eligible attempt/current run. Window capped at closing, outcomes reflect current stored data. Category/page filters do not change denominators; studentId narrows the universe. Zero denominator returns null, never artificial zero/100.'});
-route('post','/executions','createPracticeExecution','Practice',202,{public:true,input:'PracticeInput',description:'Anonymous local practice, independent from educational attempts and hidden cases. Each POST is new; no retry on uncertain acceptance.'});
-route('get','/executions/{id}','getPracticeExecution','Practice',200,{public:true});
+route('post','/executions','createPracticeExecution','Practice',202,{input:'PracticeInput',description:'Practice for any signed-in account, independent from educational attempts and hidden cases. Each POST is new; no retry on uncertain acceptance. 429 while another practice execution of the account is in progress (up to 60 s) or after 120 executions in 15 minutes.'});
+route('get','/executions/{id}','getPracticeExecution','Practice',200,{description:'Owner only; other identifiers are 404. The executor is consulted at most once per 500 ms per execution.'});
 
 export const openApiDocument = {
   openapi: '3.1.0', jsonSchemaDialect: 'https://json-schema.org/draft/2020-12/schema',

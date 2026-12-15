@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
+import { ATTEMPT_QUOTA } from '../../src/modules/attempts/attempt-quota.js';
 import { PrismaService } from '../../src/database/prisma.service.js';
 import { PasswordService } from '../../src/modules/users/password.service.js';
 import { Judge0HttpAdapter } from '../../src/integrations/judge0/judge0-http.adapter.js';
@@ -33,7 +34,9 @@ describe('B13 consolidated results/history/teacher indicators with disposable Po
   const requestBody=()=>({requestId:randomUUID(),sourceCode:'# ação 👩🏽‍💻\nprint(input())\n'});
   async function open(adapter?: Judge0Port){
     const forbid=async()=>{engineCalls++;throw new Error('B13 read attempted engine HTTP');};
-    const module=await Test.createTestingModule({imports:[AppModule]}).overrideProvider(Judge0Port).useValue(adapter??{version:forbid,pythonLanguageId:forbid,submit:forbid,submitBatch:forbid,poll:forbid,pollBatch:forbid}).compile();
+    const module=await Test.createTestingModule({imports:[AppModule]}).overrideProvider(Judge0Port).useValue(adapter??{version:forbid,pythonLanguageId:forbid,submit:forbid,submitBatch:forbid,poll:forbid,pollBatch:forbid})
+      // Consolidation only: the R1 quota itself is verified in the B12 suite.
+      .overrideProvider(ATTEMPT_QUOTA).useValue({cooldownMs:0,inFlightMs:0}).compile();
     const instance=module.createNestApplication({logger:false});configureHttp(instance);await instance.init();return instance;
   }
   async function setup(actors:TestSession[]=[student],draft=false){

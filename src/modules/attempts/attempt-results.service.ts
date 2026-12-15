@@ -25,7 +25,7 @@ export class AttemptResultsService {
       return await this.prisma.$transaction(tx => work(tx, new Date()), { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
     } catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException('Não foi possível consultar os resultados.');
+      throw new ServiceUnavailableException('Não foi possível consultar os resultados.', { cause: error });
     }
   }
 

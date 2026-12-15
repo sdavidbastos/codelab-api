@@ -9,6 +9,7 @@ export interface ApiEnvironment {
   SESSION_TTL_SECONDS: number;
   SESSION_COOKIE_SECURE: boolean;
   AUTH_ALLOWED_ORIGINS: string[];
+  TRUST_PROXY_HOPS: number;
   JUDGE0_URL?: string;
   JUDGE0_AUTH_TOKEN?: string;
   JUDGE0_AUTH_HEADER?: string;
@@ -53,8 +54,13 @@ export function validateEnvironment(input: Record<string, unknown>): ApiEnvironm
       return url.origin;
     });
   } catch { throw new EnvironmentValidationError(['AUTH_ALLOWED_ORIGINS']); }
+  // Number of reverse proxies in front of the API (web nginx = 1). Only that many
+  // X-Forwarded-For entries, counted from the right, are trusted; 0 uses the socket.
+  const rawHops = String(input.TRUST_PROXY_HOPS ?? '0');
+  if (!/^[0-3]$/.test(rawHops)) throw new EnvironmentValidationError(['TRUST_PROXY_HOPS']);
   const result: ApiEnvironment = { NODE_ENV: environment, API_HOST: host, API_PORT: port, DATABASE_URL: databaseUrl,
-    SESSION_TTL_SECONDS: ttl, SESSION_COOKIE_SECURE: String(rawSecure) === 'true', AUTH_ALLOWED_ORIGINS: origins };
+    SESSION_TTL_SECONDS: ttl, SESSION_COOKIE_SECURE: String(rawSecure) === 'true', AUTH_ALLOWED_ORIGINS: origins,
+    TRUST_PROXY_HOPS: Number(rawHops) };
   const judgeUrl = isTest ? input.TEST_JUDGE0_URL : input.JUDGE0_URL;
   if (judgeUrl !== undefined && judgeUrl !== '') {
     try {

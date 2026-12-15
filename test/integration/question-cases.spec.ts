@@ -47,7 +47,7 @@ describe('B08 private test batteries with disposable PostgreSQL and real session
   beforeAll(async () => {
     app = await open(); prisma = app.get(PrismaService);
     teacher = await teacherSession(app); other = await teacherSession(app);
-    const user = await app.get(UsersService).registerStudent({ name: 'Synthetic student', email: `${randomUUID()}@b08.example`, password: testPassword });
+    const user = await app.get(UsersService).registerStudent({ name: 'Synthetic student', email: `${randomUUID()}@b08.example`, password: testPassword }, 'synthetic-fixture');
     const csrf = await request(app.getHttpServer()).get('/api/auth/csrf').expect(200);
     const login = await request(app.getHttpServer()).post('/api/auth/login').set('Cookie', responseCookie(csrf)).set('X-CSRF-Token', csrf.body.csrfToken)
       .send({ email: user.email, password: testPassword }).expect(200);

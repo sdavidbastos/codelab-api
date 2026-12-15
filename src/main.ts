@@ -9,9 +9,9 @@ import { configureHttp } from './setup-http.js';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule, { abortOnError: false });
-  configureHttp(app);
-  app.enableShutdownHooks();
   const config = app.get<ConfigService<ApiEnvironment, true>>(ConfigService);
+  configureHttp(app, { trustProxyHops: config.getOrThrow<number>('TRUST_PROXY_HOPS') });
+  app.enableShutdownHooks();
   await app.listen(config.getOrThrow<number>('API_PORT'), config.getOrThrow<string>('API_HOST'));
 }
 

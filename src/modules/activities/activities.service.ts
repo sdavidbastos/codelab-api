@@ -29,7 +29,7 @@ export class ActivitiesService {
     try { return await work(); }
     catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException('Não foi possível acessar as atividades.');
+      throw new ServiceUnavailableException('Não foi possível acessar as atividades.', { cause: error });
     }
   }
 

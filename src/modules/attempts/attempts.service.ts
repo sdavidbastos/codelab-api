@@ -1,19 +1,20 @@
-import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, ConflictException, HttpException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { SessionUser } from '../auth/auth-http.js';
 import { CreateAttemptDto, validAttemptSource } from './attempt.dto.js';
 import { attemptScope } from './attempt-access.js';
 import { attemptSelect, projectAttempt } from './attempt-projections.js';
+import { ATTEMPT_QUOTA, assertCooldown, assertNoRunInFlight, type AttemptQuota } from './attempt-quota.js';
 
 @Injectable()
 export class AttemptsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, @Inject(ATTEMPT_QUOTA) private readonly quota: AttemptQuota) {}
 
   private async safe<T>(work: () => Promise<T>): Promise<T> {
     try { return await work(); }
     catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException('Não foi possível acessar as tentativas.');
+      throw new ServiceUnavailableException('Não foi possível acessar as tentativas.', { cause: error });
     }
   }
 
@@ -50,6 +51,9 @@ export class AttemptsService {
         return projectAttempt(existing);
       }
       if (activity.status !== 'OPEN') throw new ConflictException('A atividade está encerrada para novas tentativas.');
+      const now = Date.now();
+      await assertNoRunInFlight(tx, this.quota, { studentId, activityId, now });
+      await assertCooldown(tx, this.quota, { studentId, activityId, now });
       const testCases = await tx.questionVersionTestCase.findMany({
         where: { questionVersionId: activity.questionVersionId }, select: { id: true }, orderBy: { position: 'asc' },
       });
@@ -59,7 +63,7 @@ export class AttemptsService {
         requestId: input.requestId, sourceCode: input.sourceCode,
         // PostgreSQL now() is the transaction START, possibly before waiting for
         // opening/enrollment locks. Record actual acceptance after validation.
-        createdAt: new Date(Math.max(Date.now(), activity.openedAt?.getTime() ?? 0)),
+        createdAt: new Date(Math.max(now, activity.openedAt?.getTime() ?? 0)),
         runs: { create: { number: 1,
           cases: { create: testCases.map(testCase => ({ testCaseId: testCase.id, state: 'PREPARED' })) },
         } },

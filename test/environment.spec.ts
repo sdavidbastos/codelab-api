@@ -84,4 +84,11 @@ describe('API environment', () => {
   ('rejects an invalid origin configuration without echoing its value', AUTH_ALLOWED_ORIGINS => {
     expect(() => validateEnvironment({ DATABASE_URL, AUTH_ALLOWED_ORIGINS })).toThrow('Configuração inválida: AUTH_ALLOWED_ORIGINS.');
   });
+  it('trusts no proxy by default and accepts a small explicit hop count', () => {
+    expect(validateEnvironment({ DATABASE_URL }).TRUST_PROXY_HOPS).toBe(0);
+    expect(validateEnvironment({ DATABASE_URL, TRUST_PROXY_HOPS: '1' }).TRUST_PROXY_HOPS).toBe(1);
+  });
+  it.each(['true', '-1', '4', '1.5', 'loopback', ''])('rejects proxy trust %s other than a hop count', TRUST_PROXY_HOPS => {
+    expect(() => validateEnvironment({ DATABASE_URL, TRUST_PROXY_HOPS })).toThrow('Configuração inválida: TRUST_PROXY_HOPS.');
+  });
 });

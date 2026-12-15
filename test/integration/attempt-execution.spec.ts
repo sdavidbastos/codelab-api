@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { setTimeout as pause } from 'node:timers/promises';
 import { Pool } from 'pg';
 import request from 'supertest';
 import { AppModule } from '../../src/app.module.js';
@@ -13,6 +14,7 @@ import { Judge0HttpAdapter } from '../../src/integrations/judge0/judge0-http.ada
 import { Judge0Port } from '../../src/integrations/judge0/judge0.port.js';
 import { AttemptExecutionService } from '../../src/modules/attempts/attempt-execution.service.js';
 import { AttemptExecutionStore } from '../../src/modules/attempts/attempt-execution.store.js';
+import { ATTEMPT_QUOTA, DEFAULT_ATTEMPT_QUOTA, type AttemptQuota } from '../../src/modules/attempts/attempt-quota.js';
 import { validateDatabaseUrl } from '../../src/config/environment.js';
 import { configureHttp } from '../../src/setup-http.js';
 import { responseCookie, sessionClient, testPassword, type TestSession } from '../helpers/auth.js';
@@ -281,7 +283,7 @@ describe('B12 educational dispatch/polling with real sessions, PostgreSQL and ad
   });
   it('sanitizes real database connection errors before dispatch or polling', async () => {
     const url=new URL(testUrl);url.port='1';const database=new PrismaService(new ConfigService({DATABASE_URL:url.toString()}));
-    const service=new AttemptExecutionService(new AttemptExecutionStore(database),adapter);
+    const service=new AttemptExecutionService(new AttemptExecutionStore(database,DEFAULT_ATTEMPT_QUOTA),adapter);
     const user={id:student.userId,role:'STUDENT' as const,name:'Synthetic student',email:emails.get(student.userId)??'synthetic@example.test'};
     try{
       await expect(service.dispatch(randomUUID(),user)).rejects.toBeInstanceOf(ServiceUnavailableException);
@@ -307,5 +309,58 @@ describe('B12 educational dispatch/polling with real sessions, PostgreSQL and ad
       for(const [index,table]of ['Attempt','EvaluationRun','CaseResult'].entries())expect((await connection.query(`SELECT * FROM "${table}" ORDER BY "id"`)).rows).toEqual(before[index]);
       expect(record.runs[0].cases).toHaveLength(2);expect((await connection.query('SELECT * FROM "EvaluationRunTransport"')).rows).toEqual([]);
     }finally{await connection.query('ROLLBACK');connection.release();await pool.end();}
+  });
+
+  describe('R1 quota: one run in progress and a cooldown between new attempts, per student and activity', () => {
+    async function withQuota(quota: AttemptQuota, work: (server: INestApplication) => Promise<void>) {
+      const module = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(Judge0Port).useValue(adapter)
+        .overrideProvider(ATTEMPT_QUOTA).useValue(quota).compile();
+      const server = module.createNestApplication({ logger: false }); configureHttp(server); await server.init();
+      try { await work(server); } finally { await server.close(); }
+    }
+    const register = (activityId: string, server = app, body = { requestId: randomUUID(), sourceCode: 'print(1)\n' }) =>
+      sessionClient(server, student).post(`/api/activities/${activityId}/attempts`).send(body);
+
+    it('refuses new code while a run is in progress and for 30 s after the last attempt, with retry hints; replays stay reads', async () => {
+      const { activity, attempt, body } = await prepared();
+      const values = accepted(); await dispatch(attempt.id);
+      const busy = await register(activity.id).expect(429);
+      expect(Object.keys(busy.body).sort()).toEqual(['error', 'message', 'retryAfterSeconds', 'statusCode']);
+      expect(busy.body.message).toContain('em andamento');
+      expect(busy.body.retryAfterSeconds).toBeGreaterThan(100); expect(busy.body.retryAfterSeconds).toBeLessThanOrEqual(120);
+      expect(busy.headers['retry-after']).toBe(String(busy.body.retryAfterSeconds));
+      expect((await register(activity.id, app, body).expect(201)).body.id).toBe(attempt.id);
+      completed(values); expect(await evaluate(attempt.id)).toMatchObject({ state: 'FINISHED' });
+      const cooling = await register(activity.id).expect(429);
+      expect(cooling.body.message).toContain('Aguarde alguns segundos');
+      expect(cooling.body.retryAfterSeconds).toBeGreaterThanOrEqual(1); expect(cooling.body.retryAfterSeconds).toBeLessThanOrEqual(30);
+      expect(await prisma.attempt.count({ where: { activityId: activity.id } })).toBe(1);
+      expect(stub.state.posts).toHaveLength(1);
+    });
+    it('admits new code once the cooldown has elapsed', async () => {
+      const { activity } = await prepared();
+      await withQuota({ cooldownMs: 3000, inFlightMs: 0 }, async server => {
+        const refused = await register(activity.id, server).expect(429);
+        expect(refused.body.retryAfterSeconds).toBeGreaterThanOrEqual(1); expect(refused.body.retryAfterSeconds).toBeLessThanOrEqual(3);
+        await pause(refused.body.retryAfterSeconds * 1000);
+        await register(activity.id, server).expect(201);
+      });
+    });
+    it('dispatches an older READY attempt only when no other run is in progress, and stops blocking after the bound', async () => {
+      const { activity, attempt } = await prepared();
+      await withQuota({ cooldownMs: 0, inFlightMs: 1500 }, async server => {
+        const second = (await register(activity.id, server).expect(201)).body;
+        accepted(); await sessionClient(server, student).post(dispatchPath(attempt.id)).expect(200);
+        const refused = await sessionClient(server, student).post(dispatchPath(second.id)).expect(429);
+        expect(refused.body.retryAfterSeconds).toBeLessThanOrEqual(2);
+        const blocked = (await records(second.id)).runs[0];
+        expect(blocked.transport).toBeNull(); expect(blocked.cases.every(item => item.state === 'PREPARED')).toBe(true);
+        expect(stub.state.posts).toHaveLength(1);
+        // Nobody polls the first run (closed tab): after the bound it no longer blocks.
+        await pause(1600);
+        accepted(); await sessionClient(server, student).post(dispatchPath(second.id)).expect(200);
+        expect(stub.state.posts).toHaveLength(2);
+      });
+    });
   });
 });

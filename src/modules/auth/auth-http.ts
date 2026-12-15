@@ -22,6 +22,13 @@ export function sessionCookie(request: IncomingMessage): string | undefined {
   return /^[a-f0-9]{64}$/.test(value) ? value : undefined;
 }
 
+// Express derives `ip` from the socket plus only the trusted proxy hops
+// (configureHttp); without Express, fall back to the socket itself.
+export function clientAddress(request: IncomingMessage): string {
+  const ip = (request as IncomingMessage & { ip?: unknown }).ip;
+  return typeof ip === 'string' && ip ? ip : request.socket.remoteAddress ?? 'unknown';
+}
+
 export function validCsrf(request: IncomingMessage, token: string): boolean {
   const submitted = request.headers['x-csrf-token'];
   return typeof submitted === 'string' && /^[a-f0-9]{64}$/.test(submitted) &&

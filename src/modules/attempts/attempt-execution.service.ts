@@ -13,7 +13,7 @@ export class AttemptExecutionService {
     try { return await work(); }
     catch (error: unknown) {
       if (error instanceof HttpException) throw error;
-      throw new ServiceUnavailableException({ message: 'Não foi possível atualizar a avaliação. Consulte a tentativa; não reenvie automaticamente.', attemptId });
+      throw new ServiceUnavailableException({ message: 'Não foi possível atualizar a avaliação. Consulte a tentativa; não reenvie automaticamente.', attemptId }, { cause: error });
     }
   }
 

@@ -45,7 +45,7 @@ describe('B14 public OpenAPI/strict response schemas and route inventory',()=>{
     expect(()=>validateSchema('MissingSchema',{})).toThrow();
   });
   it('declares cookie AND CSRF on protected writes, and no token/callback dispatch fields',()=>{
-    for(const entry of operations.values())if(!['get','head'].includes(entry.method)&&!['registerStudent','createPracticeExecution'].includes(String(entry.operation.operationId))){
+    for(const entry of operations.values())if(!['get','head'].includes(entry.method)&&!['registerStudent'].includes(String(entry.operation.operationId))){
       expect(entry.operation.security).toEqual([{sessionCookie:[],csrfHeader:[]}]);
     }
     expect(validateSchema('EmptyAction',{force:true})).toBe(false);

@@ -4,9 +4,9 @@ Data: 7 de novembro de 2026. Orientação do usuário: começar pelo backend e e
 
 O React fica para sua etapa própria. O backend está em `codelab-api`, com Git/lockfile/Docker/CI próprios; o executor permanece em `judge0`. A separação foi solicitada após a B01. Isso não declara concluída toda a transição de produto. Os serviços Rails existentes permanecem recuperáveis durante a substituição.
 
-**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05/B06/B07/B08/B09/B10/B11/B12/B13/B14 concluídas; restam os **ajustes da revisão de 15/12** (R1–R3, abaixo) e a **B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
+**Prioridade atual do usuário: MVP simples, sem fila/worker próprios.** B03 foi adiada e não bloqueia B04–B15. B04/B05/B06/B07/B08/B09/B10/B11/B12/B13/B14 e R1 concluídas; restam os **ajustes R2–R3 da revisão de 15/12** (abaixo) e a **B15**, com B12 simplificada para envio/consulta HTTP diretos. Os IDs foram preservados para manter o histórico. As filas internas do Judge0 continuam fazendo parte do executor.
 
-**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01 e B05–B14 entregues; seguem os ajustes da revisão e a B15.
+**Antecipação solicitada pelo usuário:** E01 criou a rota de execução antes da autenticação, como prática local; desde a R1 ela exige conta, por decisão do usuário. Essa fatia usa partes de B10–B12, sem concluir as tentativas educacionais. E01 e B05–B14 entregues; seguem os ajustes da revisão e a B15.
 
 ## Ordem de execução
 
@@ -16,7 +16,7 @@ O React fica para sua etapa própria. O backend está em `codelab-api`, com Git/
 | B02 | PostgreSQL e Prisma | Banco/usuário próprios, primeira migração, isolamento dos testes e readiness real do banco; sem acessar tabelas Judge0 | R02/T03/T04 |
 | B03 | Redis/BullMQ e worker — **adiada** | Evolução posterior, a retomar quando houver necessidade; não é dependência do MVP | Fora do caminho atual |
 | B04 | Usuários e credenciais | Modelo de usuário, hash de senha, unicidade e procedimento administrativo de professor; cadastro não concede privilégios | T07 |
-| E01 | Execução de prática antes da autenticação — **concluída** | POST/GET no NestJS, Python 3, persistência, tokens privados, limites e execução real; sem turmas/casos ocultos | Primeira fatia de B10–B12 |
+| E01 | Execução de prática antes da autenticação — **concluída** | POST/GET no NestJS, Python 3, persistência, tokens privados, limites e execução real; sem turmas/casos ocultos. Exige conta desde a R1 | Primeira fatia de B10–B12 |
 | B05 | Sessões e autorização | Login/logout/expiração, cookie HttpOnly, CSRF, limitação de login e guards/políticas por recurso testados | T07 |
 | B06 | Turmas e matrículas | Responsável docente, matrícula única, listas/detalhes/alterações restritos ao vínculo e testes de acesso cruzado | T08 |
 | B07 | Exercícios e versões | Rascunho/publicação imutável, enunciado, linguagem, limites e código inicial, com autorização docente | T09 |
@@ -48,24 +48,24 @@ B14 não exige o frontend pronto nem conclui sozinha a validação de experiênc
 - [x] **B12 — concluída.** Despacho explícito por rodada com reserva durável antes do HTTP, tokens parciais independentes, consultas limitadas/persistidas e incerteza sem reenvio. Resumo operacional autorizado sem dados ocultos/percentual. **445 testes rápidos + 189 integrações aprovados**, com Judge0 HTTP simulado nesta fatia. [Contrato e evidências](B12_ENVIO_CONSULTA.md).
 - [x] **B13 — concluída.** Consolidação T05 por manifesto, percentual final nullable, projeções público/autor, histórico próprio/docente paginado e progresso por última tentativa elegível/rodada, com N/S/C/P/F/A explícitos. **513 testes rápidos + 212 integrações aprovados**; sem migração nova. [Contrato e evidências](B13_CONSOLIDACAO_CONSULTAS.md).
 - [x] **B14 — concluída.** OpenAPI 3.1 com inventário de rotas e schemas estritos, artefatos `@codelab/api-contract` verificados, limite JSON de 1 MB e fluxo HTTP completo com contas sintéticas, banco descartável e **Judge0 real** (41/41 operações, reinício, privacidade dos ocultos). **521 testes rápidos + 212 integrações + fluxo real aprovados**; sem migração nova. [Contrato e evidências](B14_CONTRATO_INTEGRACAO.md).
-- [ ] **B15 — pendente.** Após os ajustes R1–R3 da revisão, com revisão da entrega anterior.
+- [x] **R1 — concluída.** Limites pelo endereço real atrás do proxy (`TRUST_PROXY_HOPS`), cota de tentativas (uma rodada em andamento e 30 s entre envios), prática com conta e cota própria, 429 com `retryAfterSeconds`/`Retry-After` (contrato 0.2.0) e filtro global com logs sem dados sensíveis. **535 testes rápidos + 224 integrações + fluxo real 41/41**. [Entrega e evidências](R1_PRONTIDAO_SALA.md).
+- [ ] **B15 — pendente.** Após os ajustes R2–R3 da revisão, com revisão da entrega anterior.
 
 B10 completa o transporte; B11 registra tentativas; B12 despacha/consulta; B13
 consolida e apresenta resultados/histórico/indicadores autorizados. A prática
-anônima continua independente. As telas React de envio/avaliação são etapa própria.
+(com conta desde a R1) continua independente. As telas React de envio/avaliação são etapa própria.
 
 ## Ajustes da revisão de 15 de dezembro de 2026
 
 A revisão arquitetural de B01–B14 levantou pontos a resolver antes da B15, uma
 fatia por vez:
 
-- **R1 — prontidão para sala.** Limite de login/bootstrap pelo IP real atrás do
-  proxy (`trust proxy` configurável; hoje todos os alunos compartilham o IP do
-  nginx/Vite), limites em `POST /users` e `POST /executions`, cota de
-  tentativas/rodadas por aluno e filtro de exceção global com logs estruturados
-  sem código, gabaritos ou tokens. Decisões do usuário: política da cota
-  (sugestão: uma rodada em andamento e 30 s entre envios) e prática E01 fora de
-  localhost (exigir login ou desativar).
+- **R1 — prontidão para sala — concluída.** Limite de login/bootstrap pelo IP
+  real atrás do proxy (`TRUST_PROXY_HOPS`), limites em `POST /users` e
+  `POST /executions`, cota de tentativas/rodadas por aluno e filtro de exceção
+  global com logs estruturados sem código, gabaritos ou tokens. Decisões do
+  usuário: uma rodada em andamento e 30 s entre envios; prática exige login.
+  [Entrega](R1_PRONTIDAO_SALA.md).
 - **R2 — progresso e concorrência.** Tentativa registrada e nunca despachada não
   pode esconder a anterior no progresso docente; registro/despacho com `FOR SHARE`
   em turma/atividade e replay idempotente em vez de 503; teste de carga com cerca
@@ -75,7 +75,8 @@ fatia por vez:
   `compareTextOutput` (código morto com regex quadrática), máquina de estados de
   `CaseResult` centralizada e status do projeto num único lugar.
 
-**Próxima tarefa do backend: R1 — prontidão para sala.** Não declarar validação
+**Próxima tarefa do backend: R2 — progresso e concorrência.** Antes, perguntar
+ao usuário a decisão pendente (atualização sem o navegador do aluno). Não declarar validação
 de experiência/T21 apenas pelo contrato ou pelos testes da API.
 
 ## Fluxo mínimo de avaliação planejado
