@@ -270,3 +270,17 @@ Toda 429 traz `retryAfterSeconds` e `Retry-After` (contrato 0.2.0).
 `ApiExceptionFilter` registra 5xx/429 como JSON com rota, status, classe e
 código do erro, sem mensagens, e devolve 500 opaco para erros inesperados.
 [Entrega e evidências R1](R1_PRONTIDAO_SALA.md).
+
+## Exercícios padrão
+
+Pedido do usuário: exercícios introdutórios sempre disponíveis. Como autoria,
+privacidade dos ocultos e atividades dependem do professor autor, cada professor
+recebe cópias próprias publicadas, em vez de um acervo compartilhado sem dono.
+`StarterQuestionsService` valida o catálogo com o mesmo pipe das rotas e, por
+professor, numa única transação que bloqueia a linha do usuário
+(`FOR NO KEY UPDATE`), cria e publica a versão 1 pelas mesmas regras de
+`QuestionsService` (`createPublishedIn`). `Question.starterKey`, única por autor
+e nunca projetada, reconhece a cópia mesmo após renomeação ou nova versão;
+título igual já existente é adotado. Não há rota HTTP: o CLI
+`provision-starter-questions` roda no fim de `./scripts/api up` e de
+`create-teacher`.

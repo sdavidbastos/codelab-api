@@ -23,7 +23,7 @@ curl http://localhost:3001/api/health
 curl http://localhost:3001/api/health/ready
 ```
 
-`up` gera credenciais aleatórias uma única vez em `.local/nest-api.env`, inicia o PostgreSQL próprio, aplica as migrações e inicia a API. A porta é publicada somente em `127.0.0.1:3001`; o banco não publica porta. O projeto Compose é `tcc-nest-api`, preservando os serviços/volumes de Judge0 e do Rails antigo.
+`up` gera credenciais aleatórias uma única vez em `.local/nest-api.env`, inicia o PostgreSQL próprio, aplica as migrações, inicia a API e entrega os [exercícios padrão](#exercícios-padrão) aos professores que ainda não os têm. A porta é publicada somente em `127.0.0.1:3001`; o banco não publica porta. O projeto Compose é `tcc-nest-api`, preservando os serviços/volumes de Judge0 e do Rails antigo.
 
 - `/api/health`: HTTP 200, `{"status":"ok","service":"codelab-api"}`; liveness do processo.
 - `/api/health/ready`: HTTP 200, `{"status":"ok","database":"up"}` após consulta real; HTTP 503, `{"status":"unavailable","database":"down"}` se o banco não responde.
@@ -96,7 +96,8 @@ O comando solicita nome/e-mail e senha com confirmação; a senha não aparece n
 terminal nem é passada em argumentos. Para automação, aceita JSON por stdin
 com esses três campos; arquivos com credenciais devem ficar em `.local/` com
 permissão 600. A saída mostra somente os campos públicos. Se o e-mail já existir,
-o comando falha sem promover, alterar senha ou sobrescrever a conta.
+o comando falha sem promover, alterar senha ou sobrescrever a conta. Depois de
+criar o professor, o comando lhe entrega os [exercícios padrão](#exercícios-padrão).
 
 A migração B04 cria `User` e `UserRole`. Senhas usam scrypt assíncrono do Node,
 salt aleatório e comparação de tempo constante. O hash não é retornado pela API
@@ -376,3 +377,29 @@ testes normais/CI. O corpo JSON aceita até 1 MB.
 A migração `20261215000100_practice_owner` vincula a prática à conta; execuções
 anônimas antigas ficam preservadas e inacessíveis. Aplique com `./scripts/api up`.
 [Entrega e evidências R1](docs/tcc/R1_PRONTIDAO_SALA.md).
+
+## Exercícios padrão
+
+Todo professor recebe, como exercícios próprios já publicados (versão 1), seis
+exercícios introdutórios de Python com 3 casos públicos e 3 ocultos cada:
+converter Celsius para Fahrenheit, área do triângulo, média de três notas,
+cálculo de IMC, par ou ímpar e segundos em H:MM:SS. Servem para criar atividades
+de imediato e podem ser revisados como qualquer exercício.
+
+```bash
+./scripts/api starter-questions   # também roda no fim de `up` e de `create-teacher`
+```
+
+O comando é idempotente e imprime só contagens. Cada cópia guarda a chave do
+catálogo (`Question.starterKey`, interna à API), por isso renomear ou revisar
+uma cópia não faz o exercício voltar. Se o professor já tem um exercício com o
+mesmo título, ele é marcado como entregue, não duplicado. Cada professor recebe
+o conjunto inteiro numa transação; uma falha não deixa cópia parcial.
+
+O catálogo fica em `src/modules/starter-questions/starter-questions.catalog.ts`.
+Mudar uma entrada não altera cópias já entregues; uma entrada nova chega a todos
+os professores no próximo `up`. `test/starter-questions-catalog.spec.ts` valida
+cada entrada como `POST /api/questions` e confere toda saída esperada com um
+oráculo independente; a comparação é textual, então as saídas têm número fixo
+de casas decimais e as entradas evitam empates de arredondamento. A migração
+`20261215000200_starter_questions` acrescenta a chave, única por autor.

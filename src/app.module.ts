@@ -10,6 +10,7 @@ import { ClassroomsModule } from './modules/classrooms/classrooms.module.js';
 import { AttemptsModule } from './modules/attempts/attempts.module.js';
 import { ContractsModule } from './modules/contracts/contracts.module.js';
 import { ActivitiesModule } from './modules/activities/activities.module.js';
+import { StarterQuestionsModule } from './modules/starter-questions/starter-questions.module.js';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { ActivitiesModule } from './modules/activities/activities.module.js';
     ActivitiesModule,
     ContractsModule,
     AttemptsModule,
+    StarterQuestionsModule,
   ],
 })
 export class AppModule {}

@@ -37,6 +37,16 @@ function casesData(cases: QuestionTestCaseDto[]) {
     return { position: index + 1, stdin: item.stdin, expectedOutput: item.expectedOutput, explanation: item.explanation ?? '', visibility: item.visibility ?? 'PUBLIC' };
   });
 }
+function draftData(input: CreateQuestionDto, authorId: string) {
+  validateLimits(input.cpuTimeLimitSeconds ?? 2, input.wallTimeLimitSeconds ?? 5);
+  return {
+    authorId, title: input.title, statement: input.statement, learningObjective: input.learningObjective,
+    inputDescription: input.inputDescription, outputDescription: input.outputDescription, constraints: input.constraints,
+    starterCode: input.starterCode, language: 'python3', comparisonPolicy: input.comparisonPolicy, status: 'DRAFT' as const,
+    cpuTimeLimitSeconds: input.cpuTimeLimitSeconds, wallTimeLimitSeconds: input.wallTimeLimitSeconds, memoryLimitKb: input.memoryLimitKb,
+    testCases: { create: casesData(input.testCases ?? []) },
+  };
+}
 
 @Injectable()
 export class QuestionsService {
@@ -57,17 +67,13 @@ export class QuestionsService {
   }
 
   create(input: CreateQuestionDto, authorId: string) {
-    return this.safe(async () => {
-      validateLimits(input.cpuTimeLimitSeconds ?? 2, input.wallTimeLimitSeconds ?? 5);
-      const testCases = casesData(input.testCases ?? []);
-      return this.prisma.question.create({ data: {
-        authorId, title: input.title, statement: input.statement, learningObjective: input.learningObjective,
-        inputDescription: input.inputDescription, outputDescription: input.outputDescription, constraints: input.constraints,
-        starterCode: input.starterCode, language: 'python3', comparisonPolicy: input.comparisonPolicy, status: 'DRAFT',
-        cpuTimeLimitSeconds: input.cpuTimeLimitSeconds, wallTimeLimitSeconds: input.wallTimeLimitSeconds, memoryLimitKb: input.memoryLimitKb,
-        testCases: { create: testCases },
-      }, select: questionSelect });
-    });
+    return this.safe(async () => this.prisma.question.create({ data: draftData(input, authorId), select: questionSelect }));
+  }
+
+  /** Creates and publishes version 1 inside the caller's transaction, under the same rules as create + publish. */
+  async createPublishedIn(tx: Prisma.TransactionClient, input: CreateQuestionDto, authorId: string, starterKey: string) {
+    const { id } = await tx.question.create({ data: { ...draftData(input, authorId), starterKey }, select: { id: true } });
+    return this.publishIn(tx, id, authorId);
   }
 
   list(query: ListQuestionsDto, authorId: string) {
@@ -122,22 +128,24 @@ export class QuestionsService {
   }
 
   publish(id: string, authorId: string) {
-    return this.safe(() => this.prisma.$transaction(async tx => {
-      const question = await this.lockQuestion(tx, id, authorId);
-      if (question.status === 'PUBLISHED') return question; // Retry never creates another version.
-      if (!question.testCases.some(item => item.visibility === 'PUBLIC')) throw new ConflictException('Adicione ao menos um caso público antes de publicar.');
-      if (question.testCases.length > 20 || new Set(question.testCases.map(item => item.stdin)).size !== question.testCases.length) {
-        throw new ConflictException('A bateria deve ter até 20 casos com entradas distintas.');
-      }
-      if (question.latestVersionNumber === 2147483647) throw new ConflictException('Limite de versões atingido.');
-      const number = question.latestVersionNumber + 1;
-      const publishedAt = new Date();
-      await tx.questionVersion.create({ data: {
-        ...publishedContent(question), questionId: id, number, publishedAt,
-        testCases: { create: question.testCases.map(item => ({ position: item.position, stdin: item.stdin, expectedOutput: item.expectedOutput, explanation: item.explanation, visibility: item.visibility })) },
-      } });
-      return tx.question.update({ where: { id, authorId }, data: { status: 'PUBLISHED', publishedAt, latestVersionNumber: number }, select: questionSelect });
-    }));
+    return this.safe(() => this.prisma.$transaction(tx => this.publishIn(tx, id, authorId)));
+  }
+
+  private async publishIn(tx: Prisma.TransactionClient, id: string, authorId: string) {
+    const question = await this.lockQuestion(tx, id, authorId);
+    if (question.status === 'PUBLISHED') return question; // Retry never creates another version.
+    if (!question.testCases.some(item => item.visibility === 'PUBLIC')) throw new ConflictException('Adicione ao menos um caso público antes de publicar.');
+    if (question.testCases.length > 20 || new Set(question.testCases.map(item => item.stdin)).size !== question.testCases.length) {
+      throw new ConflictException('A bateria deve ter até 20 casos com entradas distintas.');
+    }
+    if (question.latestVersionNumber === 2147483647) throw new ConflictException('Limite de versões atingido.');
+    const number = question.latestVersionNumber + 1;
+    const publishedAt = new Date();
+    await tx.questionVersion.create({ data: {
+      ...publishedContent(question), questionId: id, number, publishedAt,
+      testCases: { create: question.testCases.map(item => ({ position: item.position, stdin: item.stdin, expectedOutput: item.expectedOutput, explanation: item.explanation, visibility: item.visibility })) },
+    } });
+    return tx.question.update({ where: { id, authorId }, data: { status: 'PUBLISHED', publishedAt, latestVersionNumber: number }, select: questionSelect });
   }
 
   openDraft(id: string, authorId: string) {

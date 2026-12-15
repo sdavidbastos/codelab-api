@@ -18,6 +18,10 @@ initialize_config() {
       } > "$api_env")
     printf 'Created private local configuration: .local/nest-api.env\n'
 }
+provision_starter_questions() {
+    # Idempotent: every teacher gets a published copy of each starter exercise they lack.
+    compose_api exec -T api node dist/cli/provision-starter-questions.js
+}
 compose_api() {
     local compose_files=(-f infra/compose.api.yml)
     if docker network inspect "${CODELAB_JUDGE0_NETWORK:-tcc-judge0_default}" >/dev/null 2>&1; then
@@ -28,12 +32,15 @@ compose_api() {
 case "${1:-help}" in
     help|--help|-h)
         cat <<'HELP'
-Usage: ./scripts/api <init|up|test|test-db|create-teacher|migrate|db-status|logs|ps|stop>
+Usage: ./scripts/api <init|up|test|test-db|create-teacher|starter-questions|migrate|db-status|logs|ps|stop>
   init  Generate private local credentials once; preserve them with the database
-  up    Build, migrate and start the API/database at http://localhost:3001/api/health
+  up    Build, migrate and start the API/database at http://localhost:3001/api/health;
+        then give every teacher the starter exercises they lack
   test  Typecheck, build and run fast API tests without external network
   test-db  Run Prisma integration tests in a disposable PostgreSQL stack
-  create-teacher  Create a teacher locally (hidden password prompt; JSON stdin for automation)
+  create-teacher  Create a teacher locally (hidden password prompt; JSON stdin for automation),
+        with the starter exercises
+  starter-questions  Give every teacher the starter exercises they lack (idempotent)
   migrate  Apply committed migrations without reset or schema push
   db-status  Show migration status
   logs  Show recent API logs
@@ -42,7 +49,7 @@ Usage: ./scripts/api <init|up|test|test-db|create-teacher|migrate|db-status|logs
 HELP
         ;;
     init) initialize_config ;;
-    up) initialize_config; compose_api up -d --build --wait ;;
+    up) initialize_config; compose_api up -d --build --wait; provision_starter_questions ;;
     test)
         docker build --target test -t tcc-nest-api:test -f Dockerfile .
         docker run --rm --network none tcc-nest-api:test
@@ -54,7 +61,9 @@ HELP
         else
             compose_api exec -T api node dist/cli/create-teacher.js
         fi
+        provision_starter_questions >&2 # stdout stays the created user's JSON
         ;;
+    starter-questions) provision_starter_questions ;;
     migrate) compose_api run --rm migrate ;;
     db-status) compose_api run --rm migrate npm run db:status ;;
     logs) compose_api logs --tail=100 api ;;

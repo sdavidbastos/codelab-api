@@ -100,7 +100,10 @@ model Question {
   testCases         QuestionTestCase[]
   authorId          String?            @db.Uuid
   author            User?              @relation(fields: [authorId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  // Starter catalog entry this editor was provisioned from (or adopted for); internal, never projected.
+  starterKey        String?            @db.VarChar(64)
 
+  @@unique([authorId, starterKey])
   @@index([authorId, createdAt])
   @@index([status, createdAt])
 }
