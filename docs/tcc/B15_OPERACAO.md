@@ -201,7 +201,13 @@ caso contrário, as rotas de execução respondem 503.
 
 ## Rails
 
-Estado em 15/12/2026:
+**Atualização de 15/12/2026, depois da T21:** o Rails foi apagado a pedido do
+usuário, sem backup novo: contêineres, volume `tcc-judge0_education-data`,
+imagens `tcc-codelab:*` e pasta `codelab/`. Registro em
+[RETIRADA_RAILS_MVP.md](RETIRADA_RAILS_MVP.md). O texto abaixo é o estado no
+momento da B15.
+
+Estado em 15/12/2026, na entrega da B15:
 
 - A cópia Rails `codelab/` está preservada.
 - Os contêineres `tcc-judge0-education-web`, `-worker` e `-db` estão parados

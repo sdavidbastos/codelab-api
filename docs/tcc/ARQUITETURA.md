@@ -7,8 +7,10 @@ TCC/
   judge0/         # Git existente do fork; executor Ruby e seus testes
   codelab-api/    # Git próprio; backend NestJS, Prisma, Docker, CI e documentação
   codelab-web/    # Git próprio; interface React, editor e proxy /api
-  codelab/        # cópia Rails anterior preservada durante a transição
 ```
+
+A cópia Rails anterior, `codelab/`, ficou preservada durante a transição e foi
+apagada em 15/12/2026 a pedido do usuário ([registro](RETIRADA_RAILS_MVP.md)).
 
 Atualização F01: o usuário solicitou a interface e ela foi criada no terceiro repositório local independente `../codelab-web`, com React/TypeScript, Vite e CodeMirror. A tela de prática consome somente o NestJS via proxy `/api`; não implementa login/turmas. Contratos públicos serão derivados/verificados contra OpenAPI e distribuídos como artefatos versionados. Nenhum repositório importa fontes ou modelos Prisma por caminho relativo do outro.
 
@@ -314,6 +316,6 @@ Backup e restauração usam `pg_dump`/`pg_restore` dentro do contêiner do banco
 A restauração para a API, grava um backup de segurança, restaura num banco
 provisório e só então troca o banco e aplica as migrações. O dump não depende
 das credenciais (`--no-owner`). `scripts/test-recovery` demonstra reconstrução,
-perda total e restauração numa cópia isolada. O Rails segue preservado e fora
-do caminho normal; a retirada formal aguarda a validação da T21.
+perda total e restauração numa cópia isolada. Depois da validação da T21, o
+Rails foi apagado a pedido do usuário ([registro](RETIRADA_RAILS_MVP.md)).
 [Entrega e runbook B15](B15_OPERACAO.md).

@@ -92,9 +92,11 @@ envio e a avaliação do aluno e o acompanhamento do professor, e a **T21 foi
 validada pela interface** com dados sintéticos (ver [Validação T21](#validação-t21)).
 Depois dela, a F08 acrescentou o cadastro de aluno pela interface (ver
 [Interface F08](#interface-f08)), e a U01/F09, a troca de senha (ver
-[Interface F09](#interface-f09)). Aguardam decisão do usuário:
+[Interface F09](#interface-f09)). O Rails `codelab/` foi apagado a pedido do
+usuário, sem backup novo ([registro](RETIRADA_RAILS_MVP.md)). Aguardam decisão do
+usuário:
 - o prazo de retenção da prática (`CodeExecution`);
-- a retirada formal do Rails, que dependia da T21 e agora pode ser decidida;
+- a retirada do protótipo `/mvp` do `judge0`: [plano proposto](RETIRADA_RAILS_MVP.md#proposta-pendente--protótipo-mvp), aguardando aprovação;
 - as duas observações de uso registradas na T21.
 
 A T21 não é evidência de usabilidade ou aprendizagem: o estudo com pessoas é a T23.
