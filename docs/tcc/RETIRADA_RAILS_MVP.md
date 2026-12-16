@@ -52,15 +52,29 @@ Não foi tocado:
 - as imagens `tcc-codelab-web:*`, do React;
 - o `.local/` da raiz.
 
-**O que sobrou do Rails:** só o snapshot privado de 7/11/2026 em
-`.local/migration-r01/2026-11-07T22-52-11-622Z/`:
+**Snapshot antigo:** a última cópia do Rails estava no snapshot privado de
+7/11/2026, em `.local/migration-r01/2026-11-07T22-52-11-622Z/`:
 
 - `codelab-rails.tar.gz`, igual à pasta apagada exceto `log/` e `tmp/`;
-- `codelab-rails.sql`, o dump do banco antigo. O banco ainda rodou até 9/11, de
-  modo que registros do Solid Queue desses dois dias não estão no dump.
+- `codelab-rails.sql`, o dump do banco antigo;
+- `legacy-rails-git/`, um Git sem commits.
 
-O snapshot não foi apagado. Se ele também for apagado, a retirada não tem mais
-volta.
+Esses três itens também foram apagados em 15/12/2026, a pedido do usuário, e
+**a retirada do Rails não tem mais volta**.
+
+Logo depois, também a pedido do usuário, a pasta inteira
+`.local/migration-r01/` foi apagada. O resto dela tinha sido conferido antes e
+era redundante:
+
+- `judge0-history.bundle`: todos os commits já estão no repositório `judge0`;
+- `judge0-working-tree.tar.gz`: o código era igual ao commit `01d1638`, e só a
+  documentação era mais antiga. A configuração privada dentro dele era idêntica
+  à atual;
+- `project-skills.tar.gz`: versões antigas das skills atuais;
+- `inventory.json`: índice do snapshot.
+
+O único item sem outra cópia era `judge0.sql`, um dump do banco do Judge0 de
+7/11, só com execuções sintéticas, que continuam no banco atual do executor.
 
 ## Execução — protótipo `/mvp` (15/12/2026)
 
