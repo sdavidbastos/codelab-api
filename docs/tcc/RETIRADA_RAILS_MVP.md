@@ -101,7 +101,8 @@ Pedido do usuário: "faça os commits e retire o mvp".
    - Ela passou nos testes Ruby (17 testes, 68 asserções) e no
      `job_test.rb` (6 testes, 13 asserções).
    - Depois virou `tcc-judge0:cgroups-v2`. A anterior ficou como
-     `tcc-judge0:cgroups-v2-antes-retirada-mvp`, para voltar atrás.
+     `tcc-judge0:cgroups-v2-antes-retirada-mvp` e foi apagada no mesmo dia, a
+     pedido do usuário.
 5. **Recriação.** Com a fila do Judge0 vazia e nenhum worker ocupado, só
    `server` e `worker` foram recriados
    (`./scripts/local up -d --no-deps --wait server worker`). `db`, `redis` e o
@@ -134,9 +135,6 @@ acima executou código de verdade na imagem nova.
    `git checkout prototipo-codelab-mvp -- public/mvp test/browser …`).
 2. Devolver a montagem aos dois compose. A cópia do privado está em
    `.local/retirada-mvp-2026-12-15/`.
-3. Voltar a imagem com
-   `docker tag tcc-judge0:cgroups-v2-antes-retirada-mvp tcc-judge0:cgroups-v2`
-   e recriar `server` e `worker`.
-
-A etiqueta da imagem anterior pode ser apagada quando o usuário quiser. Ela
-compartilha quase todas as camadas com a nova.
+3. Reconstruir a imagem com o protótipo
+   (`./scripts/local up -d --build --wait server worker`). A imagem anterior foi
+   apagada; o cache de build torna a reconstrução rápida enquanto existir.
